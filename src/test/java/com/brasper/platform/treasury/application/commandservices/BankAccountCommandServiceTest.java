@@ -13,6 +13,7 @@ import com.brasper.platform.treasury.domain.model.aggregates.BankAccount;
 import com.brasper.platform.treasury.domain.model.commands.OpenBankAccountCommand;
 import com.brasper.platform.treasury.domain.model.commands.RegisterCashMovementCommand;
 import com.brasper.platform.treasury.domain.model.commands.TransferFundsCommand;
+import com.brasper.platform.treasury.domain.model.commands.UpdateBankAccountCommand;
 import com.brasper.platform.treasury.domain.model.valueobjects.AccountNumber;
 import com.brasper.platform.treasury.domain.model.valueobjects.AccountType;
 import com.brasper.platform.treasury.domain.model.valueobjects.Bank;
@@ -122,6 +123,52 @@ class BankAccountCommandServiceTest {
         assertThat(service.handle(new TransferFundsCommand(1L, 2L, DAY, pen("1"), null)).failure())
                 .contains(BankAccountCommandFailure.CURRENCY_MISMATCH);
         assertThat(pen.getMovements()).isEmpty();
+        verify(accounts, never()).save(any());
+    }
+
+    private static UpdateBankAccountCommand update(String number, String opening) {
+        return new UpdateBankAccountCommand(1L, Bank.BBVA, new AccountNumber(number), AccountType.CHECKING,
+                pen(opening), DAY);
+    }
+
+    private static BankAccount withId(BankAccount account, long id) {
+        ReflectionTestUtils.setField(account, "id", id);
+        return account;
+    }
+
+    @Test
+    void correctsAnAccountKeepingItsOwnNumber() {
+        saveReturnsArgument();
+        BankAccount existing = withId(account("001-1", Currency.PEN, "100"), 1L);
+        when(accounts.findById(1L)).thenReturn(Optional.of(existing));
+        when(accounts.findByAccountNumber(new AccountNumber("001-1"))).thenReturn(Optional.of(existing));
+
+        BankAccount result = service.handle(update("001-1", "250")).success().orElseThrow();
+
+        assertThat(result.getBank()).isEqualTo(Bank.BBVA);
+        assertThat(result.getOpeningBalance()).isEqualTo(pen("250"));
+    }
+
+    @Test
+    void rejectsCorrectionsOfMissingAccountsTakenNumbersAndOpeningDataWithMovements() {
+        BankAccount existing = withId(account("001-1", Currency.PEN, "100"), 1L);
+        existing.registerMovement(new RegisterCashMovementCommand(1L, DAY, MovementDirection.INFLOW, pen("5"),
+                null, MovementSource.ADJUSTMENT, null));
+        when(accounts.findById(1L)).thenReturn(Optional.of(existing));
+        when(accounts.findById(9L)).thenReturn(Optional.empty());
+        when(accounts.findByAccountNumber(new AccountNumber("001-2")))
+                .thenReturn(Optional.of(withId(account("001-2", Currency.PEN, "0"), 2L)));
+
+        assertThat(service.handle(new UpdateBankAccountCommand(9L, Bank.BCP, new AccountNumber("001-9"),
+                AccountType.CHECKING, pen("0"), DAY)).failure()).contains(BankAccountCommandFailure.BANK_ACCOUNT_NOT_FOUND);
+        assertThat(service.handle(update("001-2", "100")).failure())
+                .contains(BankAccountCommandFailure.DUPLICATE_ACCOUNT_NUMBER);
+        assertThat(service.handle(update("001-1", "90")).failure())
+                .contains(BankAccountCommandFailure.ACCOUNT_HAS_MOVEMENTS);
+        assertThat(service.handle(new UpdateBankAccountCommand(1L, Bank.BCP, new AccountNumber("001-1"),
+                AccountType.CHECKING, new Money(BigDecimal.TEN, Currency.USD), DAY)).failure())
+                .contains(BankAccountCommandFailure.CURRENCY_MISMATCH);
+        assertThat(existing.getBank()).isEqualTo(Bank.BCP);
         verify(accounts, never()).save(any());
     }
 }

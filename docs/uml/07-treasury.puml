@@ -10,6 +10,7 @@ package "treasury" {
   package "interfaces.rest" {
     class BankAccountsController <<rest-controller>> {
       +openBankAccount(OpenBankAccountResource) : ResponseEntity<?>
+      +updateBankAccount(Long, UpdateBankAccountResource) : ResponseEntity<?>
       +getAllBankAccounts() : ResponseEntity<?>
       +getBankAccountById(Long) : ResponseEntity<?>
       +getMovements(Long, int, int) : ResponseEntity<?>
@@ -58,6 +59,7 @@ package "treasury" {
       +String type
       +String currency
       +BigDecimal openingBalance
+      +LocalDate openedOn
       +BigDecimal currentBalance
     }
 
@@ -158,6 +160,14 @@ package "treasury" {
     class RegisterPartnerResource <<request-resource>> {
       +String fullName
       +String role
+    }
+
+    class UpdateBankAccountResource <<request-resource>> {
+      +Bank bank
+      +String accountNumber
+      +AccountType type
+      +BigDecimal openingBalance
+      +LocalDate openedOn
     }
 
     class RegisterContributionResource <<request-resource>> {
@@ -266,6 +276,7 @@ package "treasury" {
   package "application.commandservices" {
     interface BankAccountCommandService <<application-service>> {
       +handle(OpenBankAccountCommand) : Result<BankAccount, BankAccountCommandFailure>
+      +handle(UpdateBankAccountCommand) : Result<BankAccount, BankAccountCommandFailure>
       +handle(RegisterCashMovementCommand) : Result<BankAccount, BankAccountCommandFailure>
       +handle(TransferFundsCommand) : Result<BankAccount, BankAccountCommandFailure>
     }
@@ -445,6 +456,9 @@ package "treasury" {
       -Instant createdAt
       -Instant updatedAt
       +BankAccount(OpenBankAccountCommand)
+      +update(UpdateBankAccountCommand) : void
+      +changesOpening(UpdateBankAccountCommand) : boolean
+      +hasMovements() : boolean
       +registerInflow(LocalDate, Money, String, MovementSource, Long) : CashMovement
       +registerOutflow(LocalDate, Money, String, MovementSource, Long) : CashMovement
       +balanceAt(LocalDate) : Money
@@ -679,6 +693,15 @@ package "treasury" {
       +String role
     }
 
+    class UpdateBankAccountCommand <<command>> {
+      +Long bankAccountId
+      +Bank bank
+      +AccountNumber accountNumber
+      +AccountType type
+      +Money openingBalance
+      +LocalDate openedOn
+    }
+
     class RegisterPartnerContributionCommand <<command>> {
       +Long partnerId
       +LocalDate contributedOn
@@ -838,6 +861,7 @@ package "org.springframework" {
 BankAccountsController --> BankAccountCommandService : invokes
 BankAccountsController --> BankAccountQueryService : invokes
 BankAccountsController ..> OpenBankAccountResource : accepts
+BankAccountsController ..> UpdateBankAccountResource : accepts
 BankAccountsController --> OpenBankAccountCommandFromResourceAssembler : uses
 BankAccountsController --> TransferFundsCommandFromResourceAssembler : uses
 BankAccountsController --> ResponseEntityFromTreasuryCommandResultAssembler : uses
