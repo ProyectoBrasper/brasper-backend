@@ -14,7 +14,7 @@ public final class SupplierFailureResponseAssembler {
     public static ResponseEntity<ProblemDetail> toResponse(SupplierCommandFailure failure, MessageSource messages) {
         String key = failure.messageKey();
         return switch (failure) {
-            case DUPLICATE_RUC -> ProblemDetailAssembler.conflict(messages, key);
+            case DUPLICATE_RUC, SUPPLIER_ALREADY_INACTIVE, SUPPLIER_ALREADY_ACTIVE -> ProblemDetailAssembler.conflict(messages, key);
             case RUC_REQUIRED_FOR_COMPANY -> ProblemDetailAssembler.badRequest(messages, key);
             case SUPPLIER_NOT_FOUND -> ProblemDetailAssembler.notFound(messages, key);
         };

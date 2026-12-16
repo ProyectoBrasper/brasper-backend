@@ -40,8 +40,12 @@ public class ProjectCommandService {
         if (!command.budget().currency().isSupported()) {
             return Result.failure(ProjectCommandFailure.UNSUPPORTED_CURRENCY);
         }
-        if (clients.findById(command.clientId()).isEmpty()) {
+        var client = clients.findById(command.clientId()).orElse(null);
+        if (client == null) {
             return Result.failure(ProjectCommandFailure.CLIENT_NOT_FOUND);
+        }
+        if (!client.isActive()) {
+            return Result.failure(ProjectCommandFailure.CLIENT_INACTIVE);
         }
         if (projects.existsByCode(command.code())) {
             return Result.failure(ProjectCommandFailure.DUPLICATE_CODE);

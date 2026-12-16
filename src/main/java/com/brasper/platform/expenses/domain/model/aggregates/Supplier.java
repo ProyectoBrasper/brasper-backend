@@ -38,6 +38,9 @@ public class Supplier {
     @Column(length = 30)
     private String phone;
 
+    @Column(nullable = false)
+    private boolean active = true;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -79,6 +82,25 @@ public class Supplier {
 
     private static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.strip();
+    }
+
+    /** Stops taking new expenses; what it already has stays as it is. */
+    public void deactivate() {
+        if (!active) {
+            throw new IllegalStateException("Already inactive");
+        }
+        active = false;
+    }
+
+    public void reactivate() {
+        if (active) {
+            throw new IllegalStateException("Already active");
+        }
+        active = true;
+    }
+
+    public boolean isActive() {
+        return active;
     }
 
     @PrePersist

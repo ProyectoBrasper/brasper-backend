@@ -1,5 +1,6 @@
 package com.brasper.platform.expenses.application.commandservices;
 
+import com.brasper.platform.expenses.domain.model.commands.ChangeSupplierStatusCommand;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -94,5 +95,22 @@ class SupplierCommandServiceTest {
                 .success().orElseThrow();
         assertThat(updated.getType()).isEqualTo(SupplierType.COMPANY);
         assertThat(updated.getRuc()).isEqualTo(RUC);
+    }
+
+    @Test
+    void deactivatesAndReactivatesASupplierOnlyFromTheOtherState() {
+        Supplier supplier = new Supplier(company());
+        when(suppliers.findById(1L)).thenReturn(Optional.of(supplier));
+        when(suppliers.findById(9L)).thenReturn(Optional.empty());
+        when(suppliers.save(supplier)).thenReturn(supplier);
+
+        assertThat(service.handle(new ChangeSupplierStatusCommand(1L, false)).success().orElseThrow().isActive()).isFalse();
+        assertThat(service.handle(new ChangeSupplierStatusCommand(1L, false)).failure())
+                .contains(SupplierCommandFailure.SUPPLIER_ALREADY_INACTIVE);
+        assertThat(service.handle(new ChangeSupplierStatusCommand(1L, true)).success().orElseThrow().isActive()).isTrue();
+        assertThat(service.handle(new ChangeSupplierStatusCommand(1L, true)).failure())
+                .contains(SupplierCommandFailure.SUPPLIER_ALREADY_ACTIVE);
+        assertThat(service.handle(new ChangeSupplierStatusCommand(9L, true)).failure())
+                .contains(SupplierCommandFailure.SUPPLIER_NOT_FOUND);
     }
 }

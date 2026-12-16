@@ -1,6 +1,7 @@
 package com.brasper.platform.projects.application.commandservices;
 
 import com.brasper.platform.projects.domain.model.aggregates.Client;
+import com.brasper.platform.projects.domain.model.commands.ChangeClientStatusCommand;
 import com.brasper.platform.projects.domain.model.commands.CreateClientCommand;
 import com.brasper.platform.projects.domain.model.commands.UpdateClientCommand;
 import com.brasper.platform.projects.domain.repositories.ClientRepository;
@@ -35,6 +36,25 @@ public class ClientCommandService {
             return Result.failure(ClientCommandFailure.DUPLICATE_RUC);
         }
         client.update(command);
+        return Result.success(clients.save(client));
+    }
+
+    /** Deactivates or reactivates; asking for the state it already has is a 409. */
+    @Transactional
+    public Result<Client, ClientCommandFailure> handle(ChangeClientStatusCommand command) {
+        Client client = clients.findById(command.clientId()).orElse(null);
+        if (client == null) {
+            return Result.failure(ClientCommandFailure.CLIENT_NOT_FOUND);
+        }
+        if (command.active() == client.isActive()) {
+            return Result.failure(command.active()
+                    ? ClientCommandFailure.CLIENT_ALREADY_ACTIVE : ClientCommandFailure.CLIENT_ALREADY_INACTIVE);
+        }
+        if (command.active()) {
+            client.reactivate();
+        } else {
+            client.deactivate();
+        }
         return Result.success(clients.save(client));
     }
 }

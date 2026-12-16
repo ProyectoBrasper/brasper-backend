@@ -1,5 +1,6 @@
 package com.brasper.platform.projects.application.commandservices;
 
+import com.brasper.platform.projects.domain.model.commands.ChangeClientStatusCommand;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -84,5 +85,22 @@ class ClientCommandServiceTest {
         assertThat(service.handle(new UpdateClientCommand(1L, "Linings", null, null, null, corrected)).success()
                 .orElseThrow().getRuc()).isEqualTo(corrected);
         assertThat(service.handle(new UpdateClientCommand(1L, "Linings", null, null, null, corrected)).isSuccess()).isTrue();
+    }
+
+    @Test
+    void deactivatesAndReactivatesAClientOnlyFromTheOtherState() {
+        Client client = new Client(create());
+        when(clients.findById(1L)).thenReturn(Optional.of(client));
+        when(clients.findById(9L)).thenReturn(Optional.empty());
+        when(clients.save(client)).thenReturn(client);
+
+        assertThat(service.handle(new ChangeClientStatusCommand(1L, true)).failure())
+                .contains(ClientCommandFailure.CLIENT_ALREADY_ACTIVE);
+        assertThat(service.handle(new ChangeClientStatusCommand(1L, false)).success().orElseThrow().isActive()).isFalse();
+        assertThat(service.handle(new ChangeClientStatusCommand(1L, false)).failure())
+                .contains(ClientCommandFailure.CLIENT_ALREADY_INACTIVE);
+        assertThat(service.handle(new ChangeClientStatusCommand(1L, true)).success().orElseThrow().isActive()).isTrue();
+        assertThat(service.handle(new ChangeClientStatusCommand(9L, false)).failure())
+                .contains(ClientCommandFailure.CLIENT_NOT_FOUND);
     }
 }

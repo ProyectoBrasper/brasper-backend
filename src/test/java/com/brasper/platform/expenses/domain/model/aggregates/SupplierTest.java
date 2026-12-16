@@ -74,4 +74,16 @@ class SupplierTest {
         assertThat(supplier.getType()).isEqualTo(SupplierType.COMPANY);
         assertThat(supplier.getRuc()).isEqualTo(new Ruc("20123456789"));
     }
+
+    @Test
+    void deactivatesAndReactivatesOnlyFromTheOtherState() {
+        Supplier supplier = new Supplier(new CreateSupplierCommand("Juan Perez", null, SupplierType.NATURAL_PERSON, null));
+        assertThat(supplier.isActive()).isTrue();
+        assertThatThrownBy(supplier::reactivate).isInstanceOf(IllegalStateException.class);
+        supplier.deactivate();
+        assertThat(supplier.isActive()).isFalse();
+        assertThatThrownBy(supplier::deactivate).isInstanceOf(IllegalStateException.class);
+        supplier.reactivate();
+        assertThat(supplier.isActive()).isTrue();
+    }
 }

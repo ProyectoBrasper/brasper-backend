@@ -123,4 +123,27 @@ class ClientsControllerTest {
                         .content("{\"businessName\":\"Linings SAC\",\"ruc\":\"20777000333\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.ruc").value("20777000333"));
     }
+
+    @Test
+    void deactivatesAClientWhichThenTakesNoNewProjects() throws Exception {
+        String token = bearer("ana", Role.ROLE_ACCOUNTING);
+        int id = JsonPath.read(createClient(token, "20777000666").andReturn().getResponse().getContentAsString(), "$.id");
+        String url = "/api/v1/clients/" + id;
+
+        mockMvc.perform(post(url + "/deactivate").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(false));
+        mockMvc.perform(post(url + "/deactivate").header("Authorization", token))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("projects.error.client-already-inactive"));
+        mockMvc.perform(get("/api/v1/clients?active=true").header("Authorization", token))
+                .andExpect(jsonPath("$[?(@.id == " + id + ")]").isEmpty());
+        mockMvc.perform(get("/api/v1/clients?active=false").header("Authorization", token))
+                .andExpect(jsonPath("$[?(@.id == " + id + ")]").isNotEmpty());
+        mockMvc.perform(post("/api/v1/projects").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"001BR-ENE-2099\",\"name\":\"Planta\",\"clientId\":%d,\"budget\":1000,\"currency\":\"PEN\",\"quotedOn\":\"2099-01-05\",\"participation\":1,\"salesCommissionRate\":0}".formatted(id)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("projects.error.client-inactive"));
+        mockMvc.perform(post(url + "/reactivate").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(true));
+        mockMvc.perform(post(url + "/deactivate").header("Authorization", bearer("gerente", Role.ROLE_MANAGEMENT)))
+                .andExpect(status().isForbidden());
+    }
 }

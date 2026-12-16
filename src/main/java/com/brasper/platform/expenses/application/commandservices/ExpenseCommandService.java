@@ -131,7 +131,12 @@ public class ExpenseCommandService {
     }
 
     private Optional<ExpenseCommandFailure> supplierFailure(Long supplierId) {
-        return supplierId != null && suppliers.findById(supplierId).isEmpty()
-                ? Optional.of(ExpenseCommandFailure.SUPPLIER_NOT_FOUND) : Optional.empty();
+        if (supplierId == null) {
+            return Optional.empty();
+        }
+        return suppliers.findById(supplierId)
+                .map(supplier -> supplier.isActive() ? Optional.<ExpenseCommandFailure>empty()
+                        : Optional.of(ExpenseCommandFailure.SUPPLIER_INACTIVE))
+                .orElse(Optional.of(ExpenseCommandFailure.SUPPLIER_NOT_FOUND));
     }
 }

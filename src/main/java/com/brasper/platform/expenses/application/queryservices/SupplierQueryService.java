@@ -21,6 +21,11 @@ public class SupplierQueryService {
         return suppliers.findAll();
     }
 
+    /** All of them, or only the active ({@code true}) or inactive ({@code false}) ones. Short lists: filtered in memory. */
+    public List<Supplier> findAll(Boolean active) {
+        return active == null ? findAll() : findAll().stream().filter(item -> item.isActive() == active).toList();
+    }
+
     public Optional<Supplier> findById(Long id) {
         return suppliers.findById(id);
     }

@@ -11,7 +11,9 @@ package "projects" {
     class ClientsController <<rest-controller>> {
       +createClient(CreateClientResource) : ResponseEntity<?>
       +updateClient(Long, UpdateClientResource) : ResponseEntity<?>
-      +getAllClients() : ResponseEntity<?>
+      +deactivateClient(Long) : ResponseEntity<?>
+      +reactivateClient(Long) : ResponseEntity<?>
+      +getAllClients(Boolean active) : ResponseEntity<?>
       +getClientById(Long) : ResponseEntity<?>
     }
 
@@ -42,6 +44,7 @@ package "projects" {
       +String contactName
       +String phone
       +String email
+      +boolean active
     }
 
     class UpdateClientResource <<request-resource>> {
@@ -324,10 +327,13 @@ absent or blank keeps it
       -String contactName
       -String phone
       -String email
+      -boolean active
       -Instant createdAt
       -Instant updatedAt
       +Client(CreateClientCommand)
       +update(UpdateClientCommand) : void
+      +deactivate() : void
+      +reactivate() : void
     }
 
     class Project <<aggregate-root>> {
