@@ -7,6 +7,7 @@ import com.brasper.platform.iam.domain.model.commands.ChangePasswordCommand;
 import com.brasper.platform.iam.domain.model.commands.ChangeUserRoleCommand;
 import com.brasper.platform.iam.domain.model.commands.DeactivateUserCommand;
 import com.brasper.platform.iam.domain.model.commands.ReactivateUserCommand;
+import com.brasper.platform.iam.domain.model.commands.RenameUserCommand;
 import com.brasper.platform.iam.domain.model.commands.ResetUserPasswordCommand;
 import com.brasper.platform.iam.domain.model.commands.SignInCommand;
 import com.brasper.platform.iam.domain.model.commands.SignUpCommand;
@@ -100,6 +101,16 @@ public class UserCommandService {
         }
         throttle.succeeded(name, PASSWORD_CHANGE);
         user.changePasswordHash(hashing.encode(command.newPassword()));
+        return Result.success(users.save(user));
+    }
+
+    @Transactional
+    public Result<User, UserCommandFailure> handle(RenameUserCommand command) {
+        User user = users.findById(command.userId()).orElse(null);
+        if (user == null) {
+            return Result.failure(UserCommandFailure.USER_NOT_FOUND);
+        }
+        user.rename(command.fullName());
         return Result.success(users.save(user));
     }
 

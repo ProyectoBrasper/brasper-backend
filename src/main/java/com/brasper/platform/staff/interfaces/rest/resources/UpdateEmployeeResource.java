@@ -10,5 +10,7 @@ import java.math.BigDecimal;
 public record UpdateEmployeeResource(
         @Size(max = 100) String position,
         @NotNull @Positive @Digits(integer = 12, fraction = 2) BigDecimal monthlySalary,
-        @NotNull Currency currency) {
+        @NotNull Currency currency,
+        /** Optional: left out, the name does not change. */
+        @Size(max = 200) String fullName) {
 }

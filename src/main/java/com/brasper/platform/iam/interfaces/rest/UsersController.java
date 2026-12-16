@@ -6,8 +6,10 @@ import com.brasper.platform.iam.application.queryservices.UserQueryService;
 import com.brasper.platform.iam.domain.model.commands.ChangeUserRoleCommand;
 import com.brasper.platform.iam.domain.model.commands.DeactivateUserCommand;
 import com.brasper.platform.iam.domain.model.commands.ReactivateUserCommand;
+import com.brasper.platform.iam.domain.model.commands.RenameUserCommand;
 import com.brasper.platform.iam.domain.model.commands.ResetUserPasswordCommand;
 import com.brasper.platform.iam.interfaces.rest.resources.ChangeRoleResource;
+import com.brasper.platform.iam.interfaces.rest.resources.RenameUserResource;
 import com.brasper.platform.iam.interfaces.rest.resources.ResetPasswordResource;
 import com.brasper.platform.iam.interfaces.rest.transform.UserFailureResponseAssembler;
 import com.brasper.platform.iam.interfaces.rest.transform.UserResourceFromEntityAssembler;
@@ -50,6 +52,13 @@ public class UsersController {
                 .<ResponseEntity<?>>map(user -> ResponseEntity.ok(
                         UserResourceFromEntityAssembler.toResourceFromEntity(user)))
                 .orElseGet(() -> UserFailureResponseAssembler.toResponse(UserCommandFailure.USER_NOT_FOUND, messages));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<?> rename(@PathVariable Long id, @Valid @RequestBody RenameUserResource resource) {
+        return userCommands.handle(new RenameUserCommand(id, resource.fullName())).fold(
+                user -> ResponseEntity.ok(UserResourceFromEntityAssembler.toResourceFromEntity(user)),
+                failure -> UserFailureResponseAssembler.toResponse(failure, messages));
     }
 
     @PutMapping("/{id}/role")

@@ -39,6 +39,10 @@ public class FixedAssetsController {
                                 .body(entries.stream().map(LedgerResourceAssembler::toResource).toList()),
                         failure -> FixedAssetFailureResponseAssembler.toResponse(failure, messages));
     }
+    @PutMapping("/{id}") @PreAuthorize(WRITE)
+    public ResponseEntity<?> describe(@PathVariable Long id, @Valid @RequestBody DescribeFixedAssetResource resource) {
+        return respond(commands.handle(new DescribeFixedAssetCommand(id, resource.description())), HttpStatus.OK);
+    }
     @PostMapping("/{id}/disposal") @PreAuthorize(WRITE)
     public ResponseEntity<?> dispose(@PathVariable Long id, @Valid @RequestBody DisposeFixedAssetResource resource) {
         return respond(commands.handle(new DisposeFixedAssetCommand(id, resource.disposedOn())), HttpStatus.OK);

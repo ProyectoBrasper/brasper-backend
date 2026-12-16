@@ -1,6 +1,7 @@
 package com.brasper.platform.accounting.domain.model.aggregates;
 
 import com.brasper.platform.accounting.domain.model.commands.CreateLedgerAccountCommand;
+import com.brasper.platform.accounting.domain.model.commands.RenameLedgerAccountCommand;
 import com.brasper.platform.accounting.domain.model.valueobjects.AccountCode;
 import com.brasper.platform.accounting.domain.model.valueobjects.LedgerAccountType;
 import jakarta.persistence.Column;
@@ -33,15 +34,20 @@ public class LedgerAccount {
 
     protected LedgerAccount() { }
     public LedgerAccount(CreateLedgerAccountCommand command) {
-        if (command.name() == null || command.name().isBlank() || command.name().strip().length() > 200) {
-            throw new IllegalArgumentException("Name is required and must not exceed 200 characters");
-        }
         code = Objects.requireNonNull(command.code(), "code");
-        name = command.name().strip();
+        name = requireName(command.name());
         type = Objects.requireNonNull(command.type(), "type");
         active = true;
     }
     public void deactivate() { active = false; }
+    /** Only the name: the code and type drive the automatic entries and the reports. */
+    public void rename(RenameLedgerAccountCommand command) { name = requireName(command.name()); }
+    private static String requireName(String name) {
+        if (name == null || name.isBlank() || name.strip().length() > 200) {
+            throw new IllegalArgumentException("Name is required and must not exceed 200 characters");
+        }
+        return name.strip();
+    }
     public Long getId() { return id; }
     public AccountCode getCode() { return code; }
     public String getName() { return name; }
