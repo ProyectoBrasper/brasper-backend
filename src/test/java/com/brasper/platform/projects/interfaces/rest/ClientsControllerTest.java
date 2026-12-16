@@ -102,4 +102,25 @@ class ClientsControllerTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"businessName\":\"\",\"ruc\":\"\"}"))
                 .andExpect(status().isBadRequest());
     }
+
+    @Test
+    void correctsTheRucOrKeepsItWhenAbsent() throws Exception {
+        String token = bearer("ana", Role.ROLE_ACCOUNTING);
+        int id = JsonPath.read(createClient(token, "20777000111").andReturn().getResponse().getContentAsString(), "$.id");
+        createClient(token, "20777000222").andExpect(status().isCreated());
+        String url = "/api/v1/clients/" + id;
+
+        mockMvc.perform(put(url).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"businessName\":\"Linings SAC\",\"ruc\":\" \"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.ruc").value("20777000111"));
+        mockMvc.perform(put(url).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"businessName\":\"Linings SAC\",\"ruc\":\"20777000222\"}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("projects.error.duplicate-ruc"));
+        mockMvc.perform(put(url).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"businessName\":\"Linings SAC\",\"ruc\":\"123\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put(url).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"businessName\":\"Linings SAC\",\"ruc\":\"20777000333\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.ruc").value("20777000333"));
+    }
 }

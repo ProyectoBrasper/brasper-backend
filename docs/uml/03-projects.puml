@@ -49,7 +49,10 @@ package "projects" {
       +String contactName
       +String phone
       +String email
+      +String ruc
     }
+    note right of UpdateClientResource : ruc is optional:
+absent or blank keeps it
 
     class ClientResource <<response-resource>> {
       +Long id
@@ -402,6 +405,7 @@ package "projects" {
       +String contactName
       +String phone
       +String email
+      +Ruc ruc
     }
 
     class CreateProjectCommand <<command>> {

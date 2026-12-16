@@ -31,6 +31,9 @@ public class ClientCommandService {
         if (client == null) {
             return Result.failure(ClientCommandFailure.CLIENT_NOT_FOUND);
         }
+        if (command.ruc() != null && !command.ruc().equals(client.getRuc()) && clients.existsByRuc(command.ruc())) {
+            return Result.failure(ClientCommandFailure.DUPLICATE_RUC);
+        }
         client.update(command);
         return Result.success(clients.save(client));
     }
