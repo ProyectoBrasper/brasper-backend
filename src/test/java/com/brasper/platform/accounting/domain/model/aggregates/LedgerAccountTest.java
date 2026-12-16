@@ -1,5 +1,6 @@
 package com.brasper.platform.accounting.domain.model.aggregates;
 
+import com.brasper.platform.accounting.domain.model.commands.RenameLedgerAccountCommand;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -33,5 +34,15 @@ class LedgerAccountTest {
                 .isInstanceOf(NullPointerException.class);
         assertThatThrownBy(() -> new LedgerAccount(new CreateLedgerAccountCommand(CODE, "Cash", null)))
                 .isInstanceOf(NullPointerException.class);
+    }
+    @Test
+    void renamesKeepingCodeTypeAndStatus() {
+        LedgerAccount account = create("Cash");
+        account.rename(new RenameLedgerAccountCommand(null, " Cash and banks "));
+        assertThat(account).extracting(LedgerAccount::getCode, LedgerAccount::getName, LedgerAccount::getType, LedgerAccount::isActive)
+                .containsExactly(CODE, "Cash and banks", LedgerAccountType.ASSET, true);
+        for (String name : new String[]{null, " ", "x".repeat(201)})
+            assertThatThrownBy(() -> account.rename(new RenameLedgerAccountCommand(null, name))).isInstanceOf(IllegalArgumentException.class);
+        assertThat(account.getName()).isEqualTo("Cash and banks");
     }
 }

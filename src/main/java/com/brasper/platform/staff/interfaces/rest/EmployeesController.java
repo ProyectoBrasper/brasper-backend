@@ -60,7 +60,7 @@ public class EmployeesController {
     @PreAuthorize(CAN_WRITE)
     public ResponseEntity<?> update(@PathVariable Long id, @Valid @RequestBody UpdateEmployeeResource resource) {
         var command = new UpdateEmployeeCommand(id, resource.position(),
-                new Money(resource.monthlySalary(), resource.currency()));
+                new Money(resource.monthlySalary(), resource.currency()), resource.fullName());
         return respond(commands.handle(command), HttpStatus.OK);
     }
 

@@ -62,6 +62,14 @@ public class User {
         this.passwordHash = passwordHash;
     }
 
+    /** Corrects the name shown in the app; the username and the role do not change. */
+    public void rename(String newFullName) {
+        if (newFullName == null || newFullName.isBlank() || newFullName.strip().length() > 150) {
+            throw new IllegalArgumentException("Full name is required and must not exceed 150 characters");
+        }
+        this.fullName = newFullName.strip();
+    }
+
     public void changeRole(Role newRole) {
         this.role = Objects.requireNonNull(newRole, "role");
     }

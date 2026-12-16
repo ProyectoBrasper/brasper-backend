@@ -177,4 +177,27 @@ class UsersControllerTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"ROLE_BOSS\"}"))
                 .andExpect(status().isBadRequest());
     }
+
+    @Test
+    void adminCorrectsAUsersFullName() throws Exception {
+        createUser("root", Role.ROLE_ADMIN);
+        User ana = createUser("ana", Role.ROLE_ENGINEER);
+        String token = bearer("root");
+        String body = "{\"fullName\":\" Ana Pérez \"}";
+
+        mockMvc.perform(put("/api/v1/users/" + ana.getId()).header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fullName").value("Ana Pérez"))
+                .andExpect(jsonPath("$.username").value("ana"));
+        mockMvc.perform(put("/api/v1/users/999999").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(put("/api/v1/users/" + ana.getId()).header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"fullName\":\" \"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put("/api/v1/users/" + ana.getId()).header("Authorization", bearer("ana"))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+    }
 }

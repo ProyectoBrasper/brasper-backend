@@ -28,7 +28,7 @@ public class Employee {
     public static final String DNI_UNIQUE_CONSTRAINT = "uk_employees_dni";
 
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
-    @Column(name = "full_name", nullable = false, length = 200, updatable = false) private String fullName;
+    @Column(name = "full_name", nullable = false, length = 200) private String fullName;
     @Column(nullable = false, length = 8, updatable = false) private Dni dni;
     @Column(length = 100) private String position;
     @Column(name = "monthly_salary", nullable = false, precision = 14, scale = 2) private BigDecimal monthlySalary;
@@ -41,10 +41,7 @@ public class Employee {
 
     protected Employee() { }
     public Employee(HireEmployeeCommand command) {
-        if (command.fullName() == null || command.fullName().isBlank() || command.fullName().strip().length() > 200) {
-            throw new IllegalArgumentException("Full name is required and must not exceed 200 characters");
-        }
-        fullName = command.fullName().strip();
+        fullName = requireFullName(command.fullName());
         dni = Objects.requireNonNull(command.dni(), "dni");
         hiredOn = Objects.requireNonNull(command.hiredOn(), "hiredOn");
         update(new UpdateEmployeeCommand(null, command.position(), command.monthlySalary()));
@@ -60,9 +57,16 @@ public class Employee {
         if (newPosition != null && newPosition.length() > 100) {
             throw new IllegalArgumentException("Position must not exceed 100 characters");
         }
+        if (command.fullName() != null) fullName = requireFullName(command.fullName());
         position = newPosition;
         monthlySalary = salary.amount();
         currency = salary.currency();
+    }
+    private static String requireFullName(String fullName) {
+        if (fullName == null || fullName.isBlank() || fullName.strip().length() > 200) {
+            throw new IllegalArgumentException("Full name is required and must not exceed 200 characters");
+        }
+        return fullName.strip();
     }
     public void terminate(LocalDate date) {
         if (!active) throw new IllegalStateException("Employee is already terminated");

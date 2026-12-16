@@ -42,7 +42,10 @@ package "staff" {
     class UpdateEmployeeResource <<request-resource>> {
       +String position
       +BigDecimal monthlySalary
+      +String fullName
     }
+    note right of UpdateEmployeeResource : fullName is optional:
+left out, the name does not change
 
     class TerminateEmployeeResource <<request-resource>> {
       +LocalDate terminatedOn
@@ -352,6 +355,7 @@ package "staff" {
       +Long employeeId
       +String position
       +Money monthlySalary
+      +String fullName
     }
 
     class TerminateEmployeeCommand <<command>> {

@@ -1,5 +1,6 @@
 package com.brasper.platform.accounting.domain.model.aggregates;
 
+import com.brasper.platform.accounting.domain.model.commands.DescribeFixedAssetCommand;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -87,5 +88,16 @@ class FixedAssetTest {
                 .isInstanceOf(NullPointerException.class);
         assertThatThrownBy(() -> asset("1", 1).accumulatedDepreciationAt(null)).isInstanceOf(NullPointerException.class);
         assertThat(asset("x".repeat(300), DATE, money("1"), 1).getDescription()).hasSize(300);
+    }
+    @Test
+    void correctsOnlyTheDescriptionEvenWhenDisposed() {
+        FixedAsset asset = asset("1000", 3);
+        asset.dispose(DATE.plusMonths(1));
+        asset.describe(new DescribeFixedAssetCommand(null, " Laptop Dell "));
+        assertThat(asset.getDescription()).isEqualTo("Laptop Dell");
+        assertThat(asset.getAmounts().taxableBase()).isEqualTo(money("1000"));
+        for (String description : new String[]{null, " ", "x".repeat(301)})
+            assertThatThrownBy(() -> asset.describe(new DescribeFixedAssetCommand(null, description))).isInstanceOf(IllegalArgumentException.class);
+        assertThat(asset.getDescription()).isEqualTo("Laptop Dell");
     }
 }

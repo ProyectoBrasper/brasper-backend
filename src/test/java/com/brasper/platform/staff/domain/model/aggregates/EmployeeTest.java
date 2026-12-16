@@ -56,4 +56,15 @@ class EmployeeTest {
         assertThatThrownBy(() -> employee.update(new UpdateEmployeeCommand(null, "Manager", salary("2000"))))
                 .isInstanceOf(IllegalStateException.class);
     }
+    @Test
+    void correctsTheNameOnlyWhenGiven() {
+        Employee employee = hire("Ana Peres", salary("1000"));
+        employee.update(new UpdateEmployeeCommand(null, "Engineer", salary("1000"), " Ana Perez "));
+        assertThat(employee.getFullName()).isEqualTo("Ana Perez");
+        employee.update(new UpdateEmployeeCommand(null, "Lead", salary("1500")));
+        assertThat(employee.getFullName()).isEqualTo("Ana Perez");
+        assertThatThrownBy(() -> employee.update(new UpdateEmployeeCommand(null, "Boss", salary("9000"), " ")))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(employee).extracting(Employee::getFullName, Employee::getPosition).containsExactly("Ana Perez", "Lead");
+    }
 }

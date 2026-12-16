@@ -49,4 +49,16 @@ class UserTest {
         assertThat(user.isActive()).isFalse();
         assertThatThrownBy(user::deactivate).isInstanceOf(IllegalStateException.class);
     }
+
+    @Test
+    void renamesKeepingUsernameAndRole() {
+        User user = new User(command("Ana"), "hash");
+        user.rename(" Ana Perez ");
+        assertThat(user.getFullName()).isEqualTo("Ana Perez");
+        assertThat(user.getRole()).isEqualTo(Role.ROLE_ENGINEER);
+        for (String name : new String[]{null, " ", "x".repeat(151)}) {
+            assertThatThrownBy(() -> user.rename(name)).isInstanceOf(IllegalArgumentException.class);
+        }
+        assertThat(user.getFullName()).isEqualTo("Ana Perez");
+    }
 }
