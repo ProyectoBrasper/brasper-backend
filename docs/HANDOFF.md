@@ -1,6 +1,6 @@
 # Traspaso: estado del backend de Brasper
 
-Documento para retomar el trabajo en otra sesión (persona o agente). Última actualización: 2026-12-15, plan de CRUD fase 1 (corregir cuentas bancarias).
+Documento para retomar el trabajo en otra sesión (persona o agente). Última actualización: 2026-12-15, plan de CRUD fase 1 (corregir cuentas bancarias y socios).
 Reglas del repo: `AGENTS.md`. Diseño de dominio: `docs/uml/` (empezar por `00-context-map.puml`).
 
 ## Cómo correr y verificar
@@ -27,7 +27,7 @@ Hecho (dominio, servicios, API y fachada salvo que se indique):
 - **Treasury, dominio y persistencia:** `BankAccount` con movimientos de caja y saldo (V20, V23), `Partner` con aportes (V21), `Payable` con pagos (V22), `Loan` con cuotas (V24).
 - **Treasury, servicios:** `BankAccountCommandService` (abrir cuenta, registrar movimiento, transferir), `PartnerCommandService` (alta de socio, aporte), `LoanCommandService` (registrar préstamo, programar y pagar cuotas; mueve caja: RECEIVED entra al desembolsar y sale al pagar cuota, GRANTED al revés) y `PayableCommandService` (crear, pagar con salida de caja, reprogramar semana). En una transferencia el `sourceId` de cada movimiento es el id de la cuenta contraparte. Un aporte de socio solo se registra: no mueve caja (eso llegará con los eventos).
 - **Treasury, fachada** `TreasuryContextFacade`: cuenta existe, tipo de cuenta, socio existe, `fetchCashBalanceAt` (aperturas más movimientos hasta la fecha), `fetchMovementsBetween` (entradas y salidas por origen, clave `INFLOW:SOURCE` u `OUTFLOW:SOURCE`, sin transferencias), `sumScheduledPayablesByWeek` y `sumScheduledInstallmentsByWeek` (por tipo de préstamo). Atajo: sumado en memoria y sin separar monedas (`CashFigures`). Expenses y Staff la usan para validar cuentas.
-- **Treasury, API de socios** (`/api/v1/partners`): alta, listar, ver (con aportes y total) y registrar aporte (`/{id}/contributions`, con moneda). Escritura solo ADMIN y ACCOUNTING. `totalContributed` suma montos sin convertir moneda. Falta el listado de aportes por periodo del UML.
+- **Treasury, API de socios** (`/api/v1/partners`): alta, listar, ver (con aportes y total), corregir nombre y cargo (`PUT /{id}`, 409 si el nombre ya es de otro socio) y registrar aporte (`/{id}/contributions`, con moneda). Escritura solo ADMIN y ACCOUNTING. `totalContributed` suma montos sin convertir moneda. Falta el listado de aportes por periodo del UML.
 - **Accounting, plan de cuentas** (V27): `LedgerAccount` con `AccountCode` (2 a 10 dígitos, PCGE), tipo y desactivar. Sin servicios, API ni datos semilla todavía. Numeración reservada: V28 asientos, V29 impuestos, V30 activos fijos.
 - **Accounting, activos fijos** (V30): `FixedAsset` con depreciación mensual lineal sobre la base sin IGV, desde el mes siguiente a la compra; el último mes absorbe el redondeo. Sin servicios ni API todavía.
 - **Accounting, libro diario** (V28): `JournalEntry` con `JournalLine`, partida doble (mínimo 2 líneas, cada línea debe o haber, suma de debe igual a haber, una sola moneda), `(source, sourceId)` único para idempotencia (los manuales no llevan `sourceId`) y reversa que crea el asiento inverso con fuente `REVERSAL`. Sin servicios ni API todavía.

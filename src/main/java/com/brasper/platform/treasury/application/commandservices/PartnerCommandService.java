@@ -5,6 +5,7 @@ import com.brasper.platform.treasury.domain.events.PartnerContributionRegistered
 import com.brasper.platform.treasury.domain.model.aggregates.Partner;
 import com.brasper.platform.treasury.domain.model.commands.RegisterPartnerCommand;
 import com.brasper.platform.treasury.domain.model.commands.RegisterPartnerContributionCommand;
+import com.brasper.platform.treasury.domain.model.commands.UpdatePartnerCommand;
 import com.brasper.platform.treasury.domain.repositories.BankAccountRepository;
 import com.brasper.platform.treasury.domain.repositories.PartnerRepository;
 import org.springframework.context.ApplicationEventPublisher;
@@ -31,6 +32,20 @@ public class PartnerCommandService {
             return Result.failure(PartnerCommandFailure.DUPLICATE_PARTNER);
         }
         return Result.success(partners.save(new Partner(command)));
+    }
+
+    @Transactional
+    public Result<Partner, PartnerCommandFailure> handle(UpdatePartnerCommand command) {
+        Partner partner = partners.findById(command.partnerId()).orElse(null);
+        if (partner == null) {
+            return Result.failure(PartnerCommandFailure.PARTNER_NOT_FOUND);
+        }
+        String newName = command.fullName() == null ? null : command.fullName().strip();
+        if (newName != null && !newName.equals(partner.getFullName()) && partners.existsByFullName(newName)) {
+            return Result.failure(PartnerCommandFailure.DUPLICATE_PARTNER);
+        }
+        partner.update(command);
+        return Result.success(partners.save(partner));
     }
 
     /** Records the contribution only; it does not move cash, the bank account id just says where the money went. */
