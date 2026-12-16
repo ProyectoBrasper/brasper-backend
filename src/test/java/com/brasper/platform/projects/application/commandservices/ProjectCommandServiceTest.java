@@ -82,7 +82,12 @@ class ProjectCommandServiceTest {
         when(clients.findById(1L)).thenReturn(Optional.empty());
         assertThat(service.handle(create()).failure()).contains(ProjectCommandFailure.CLIENT_NOT_FOUND);
 
-        when(clients.findById(1L)).thenReturn(Optional.of(mock(Client.class)));
+        Client client = new Client(new CreateClientCommand("Linings", new Ruc("20123456789"), null, null, null));
+        client.deactivate();
+        when(clients.findById(1L)).thenReturn(Optional.of(client));
+        assertThat(service.handle(create()).failure()).contains(ProjectCommandFailure.CLIENT_INACTIVE);
+
+        client.reactivate();
         when(projects.existsByCode(CODE)).thenReturn(true);
         assertThat(service.handle(create()).failure()).contains(ProjectCommandFailure.DUPLICATE_CODE);
         verify(projects, never()).save(any());

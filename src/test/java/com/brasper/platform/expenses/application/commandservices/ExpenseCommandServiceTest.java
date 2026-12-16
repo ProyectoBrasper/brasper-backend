@@ -117,6 +117,9 @@ class ExpenseCommandServiceTest {
                 .contains(ExpenseCommandFailure.PROJECT_CLOSED);
         assertThat(service.handle(register(3L, 6L, PaymentMethod.BANK_ACCOUNT, 9L, null)).failure())
                 .contains(ExpenseCommandFailure.SUPPLIER_NOT_FOUND);
+        suppliers.findById(5L).orElseThrow().deactivate();
+        assertThat(service.handle(register(3L, 5L, PaymentMethod.BANK_ACCOUNT, 9L, null)).failure())
+                .contains(ExpenseCommandFailure.SUPPLIER_INACTIVE);
         verify(expenses, never()).save(any());
     }
 

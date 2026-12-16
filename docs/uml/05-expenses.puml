@@ -11,7 +11,9 @@ package "expenses" {
     class SuppliersController <<rest-controller>> {
       +createSupplier(CreateSupplierResource) : ResponseEntity<?>
       +updateSupplier(Long, UpdateSupplierResource) : ResponseEntity<?>
-      +getAllSuppliers() : ResponseEntity<?>
+      +deactivateSupplier(Long) : ResponseEntity<?>
+      +reactivateSupplier(Long) : ResponseEntity<?>
+      +getAllSuppliers(Boolean active) : ResponseEntity<?>
       +getSupplierById(Long) : ResponseEntity<?>
     }
 
@@ -30,6 +32,7 @@ package "expenses" {
       +String ruc
       +String type
       +String phone
+      +boolean active
     }
 
     class UpdateSupplierResource <<request-resource>> {
@@ -261,10 +264,13 @@ absent keeps them; a company needs a RUC
       -Ruc ruc
       -SupplierType type
       -String phone
+      -boolean active
       -Instant createdAt
       -Instant updatedAt
       +Supplier(CreateSupplierCommand)
       +update(UpdateSupplierCommand) : void
+      +deactivate() : void
+      +reactivate() : void
     }
 
     class Expense <<aggregate-root>> {

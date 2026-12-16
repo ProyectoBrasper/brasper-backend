@@ -5,6 +5,7 @@ import com.brasper.platform.shared.application.result.CommandFailure;
 public enum ProjectCommandFailure implements CommandFailure {
     DUPLICATE_CODE("projects.error.duplicate-code"),
     CLIENT_NOT_FOUND("projects.error.client-not-found"),
+    CLIENT_INACTIVE("projects.error.client-inactive"),
     PROJECT_NOT_FOUND("projects.error.project-not-found"),
     INVALID_STATUS_TRANSITION("projects.error.invalid-status-transition"),
     PROGRESS_EXCEEDS_LIMIT("projects.error.progress-exceeds-limit"),

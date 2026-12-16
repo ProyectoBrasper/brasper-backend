@@ -14,7 +14,7 @@ public final class ProjectFailureResponseAssembler {
     public static ResponseEntity<ProblemDetail> toResponse(ProjectCommandFailure failure, MessageSource messages) {
         String key = failure.messageKey();
         return switch (failure) {
-            case DUPLICATE_CODE, INVALID_STATUS_TRANSITION, PERIOD_ALREADY_REGISTERED ->
+            case DUPLICATE_CODE, INVALID_STATUS_TRANSITION, PERIOD_ALREADY_REGISTERED, CLIENT_INACTIVE ->
                     ProblemDetailAssembler.conflict(messages, key);
             case PROGRESS_EXCEEDS_LIMIT, COST_CURRENCY_MISMATCH, UNSUPPORTED_CURRENCY ->
                     ProblemDetailAssembler.unprocessable(messages, key);

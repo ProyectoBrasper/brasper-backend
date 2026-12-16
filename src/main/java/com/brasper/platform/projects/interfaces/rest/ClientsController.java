@@ -3,6 +3,7 @@ package com.brasper.platform.projects.interfaces.rest;
 import com.brasper.platform.projects.application.commandservices.ClientCommandFailure;
 import com.brasper.platform.projects.application.commandservices.ClientCommandService;
 import com.brasper.platform.projects.application.queryservices.ClientQueryService;
+import com.brasper.platform.projects.domain.model.commands.ChangeClientStatusCommand;
 import com.brasper.platform.projects.domain.model.commands.CreateClientCommand;
 import com.brasper.platform.projects.domain.model.commands.UpdateClientCommand;
 import com.brasper.platform.projects.interfaces.rest.resources.CreateClientResource;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Any signed-in user reads; management is read-only, so writes need admin, accounting or engineer. */
@@ -65,9 +67,29 @@ public class ClientsController {
                 failure -> ClientFailureResponseAssembler.toResponse(failure, messages));
     }
 
+    /** Deactivated, it stays in the history but takes no new projects. */
+    @PostMapping("/{id}/deactivate")
+    @PreAuthorize(CAN_WRITE)
+    public ResponseEntity<?> deactivate(@PathVariable Long id) {
+        return changeStatus(id, false);
+    }
+
+    @PostMapping("/{id}/reactivate")
+    @PreAuthorize(CAN_WRITE)
+    public ResponseEntity<?> reactivate(@PathVariable Long id) {
+        return changeStatus(id, true);
+    }
+
+    private ResponseEntity<?> changeStatus(Long id, boolean active) {
+        return clientCommands.handle(new ChangeClientStatusCommand(id, active)).fold(
+                client -> ResponseEntity.ok(ClientResourceFromEntityAssembler.toResourceFromEntity(client)),
+                failure -> ClientFailureResponseAssembler.toResponse(failure, messages));
+    }
+
+    /** {@code ?active=true} only the active ones (the selectors), {@code false} only the inactive ones, none: all. */
     @GetMapping
-    public ResponseEntity<?> list() {
-        return ResponseEntity.ok(clientQueries.findAll().stream()
+    public ResponseEntity<?> list(@RequestParam(required = false) Boolean active) {
+        return ResponseEntity.ok(clientQueries.findAll(active).stream()
                 .map(ClientResourceFromEntityAssembler::toResourceFromEntity).toList());
     }
 

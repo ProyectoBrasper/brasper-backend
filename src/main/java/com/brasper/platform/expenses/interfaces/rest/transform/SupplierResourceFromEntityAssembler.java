@@ -11,6 +11,6 @@ public final class SupplierResourceFromEntityAssembler {
     public static SupplierResource toResourceFromEntity(Supplier supplier) {
         return new SupplierResource(supplier.getId(), supplier.getBusinessName(),
                 supplier.getRuc() == null ? null : supplier.getRuc().value(), supplier.getType().name(),
-                supplier.getPhone());
+                supplier.getPhone(), supplier.isActive());
     }
 }
