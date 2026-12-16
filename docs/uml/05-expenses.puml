@@ -35,7 +35,11 @@ package "expenses" {
     class UpdateSupplierResource <<request-resource>> {
       +String businessName
       +String phone
+      +String ruc
+      +SupplierType type
     }
+    note right of UpdateSupplierResource : ruc and type are optional:
+absent keeps them; a company needs a RUC
 
     class SupplierResource <<response-resource>> {
       +Long id
@@ -326,6 +330,8 @@ package "expenses" {
       +Long supplierId
       +String businessName
       +String phone
+      +Ruc ruc
+      +SupplierType type
     }
 
     class RegisterExpenseCommand <<command>> {

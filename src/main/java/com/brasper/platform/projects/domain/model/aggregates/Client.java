@@ -25,7 +25,7 @@ public class Client {
     @Column(name = "business_name", nullable = false, length = 200)
     private String businessName;
 
-    @Column(nullable = false, unique = true, length = 11, updatable = false)
+    @Column(nullable = false, unique = true, length = 11)
     private Ruc ruc;
 
     @Column(name = "contact_name", length = 150)
@@ -55,7 +55,11 @@ public class Client {
     }
 
     public void update(UpdateClientCommand command) {
-        this.businessName = requireName(command.businessName());
+        String newName = requireName(command.businessName());
+        if (command.ruc() != null) {
+            this.ruc = command.ruc();
+        }
+        this.businessName = newName;
         this.contactName = blankToNull(command.contactName());
         this.phone = blankToNull(command.phone());
         this.email = blankToNull(command.email());

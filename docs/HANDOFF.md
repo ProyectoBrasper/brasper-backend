@@ -1,6 +1,6 @@
 # Traspaso: estado del backend de Brasper
 
-Documento para retomar el trabajo en otra sesión (persona o agente). Última actualización: 2026-12-16, plan de CRUD fase 1 (corregir datos descriptivos: cuentas bancarias, socios, cuentas contables, activos fijos, usuarios y empleados).
+Documento para retomar el trabajo en otra sesión (persona o agente). Última actualización: 2026-12-16, plan de CRUD fase 1 (corregir datos descriptivos: cuentas bancarias, socios, cuentas contables, activos fijos, usuarios, empleados y RUC de clientes y proveedores).
 Reglas del repo: `AGENTS.md`. Diseño de dominio: `docs/uml/` (empezar por `00-context-map.puml`).
 
 ## Cómo correr y verificar
@@ -21,9 +21,9 @@ Reglas del repo: `AGENTS.md`. Diseño de dominio: `docs/uml/` (empezar por `00-c
 Hecho (dominio, servicios, API y fachada salvo que se indique):
 - **Shared:** Money, Currency, Percentage, Period, CashFlowWeek, Ruc, TaxRates, TaxBreakdown, CostCategory, PaymentStatus, `Result`, RFC 9457 (`ProblemDetail`) con mensajes en `messages.properties` y `messages_es.properties`.
 - **IAM:** usuarios, roles (ADMIN, ACCOUNTING, ENGINEER, MANAGEMENT), JWT sin estado, alta, baja, cambio de rol y corrección del nombre completo (`PUT /api/v1/users/{id}` `{fullName}`, solo ADMIN; el usuario y el rol no cambian).
-- **Projects:** clientes, proyectos con estados, avance mensual, estimaciones de costo, `ProjectsContextFacade`.
+- **Projects:** clientes (el `PUT /api/v1/clients/{id}` acepta un `ruc` opcional para corregirlo: vacío o ausente lo mantiene, 409 si es de otro cliente; las facturas apuntan al cliente por id y muestran el RUC corregido), proyectos con estados, avance mensual, estimaciones de costo, `ProjectsContextFacade`.
 - **Billing:** facturas (IGV, retención, detracción), pagos, anular, cobros programados, `BillingContextFacade`.
-- **Expenses:** proveedores, gastos (registrar, corregir, anular), `ExpensesContextFacade`.
+- **Expenses:** proveedores (el `PUT /api/v1/suppliers/{id}` acepta `ruc` y `type` opcionales: ausentes los mantienen, una empresa sigue necesitando RUC (400), 409 si el RUC es de otro proveedor), gastos (registrar, corregir, anular), `ExpensesContextFacade`.
 - **Treasury, dominio y persistencia:** `BankAccount` con movimientos de caja y saldo (V20, V23), `Partner` con aportes (V21), `Payable` con pagos (V22), `Loan` con cuotas (V24).
 - **Treasury, servicios:** `BankAccountCommandService` (abrir cuenta, registrar movimiento, transferir), `PartnerCommandService` (alta de socio, aporte), `LoanCommandService` (registrar préstamo, programar y pagar cuotas; mueve caja: RECEIVED entra al desembolsar y sale al pagar cuota, GRANTED al revés) y `PayableCommandService` (crear, pagar con salida de caja, reprogramar semana). En una transferencia el `sourceId` de cada movimiento es el id de la cuenta contraparte. Un aporte de socio solo se registra: no mueve caja (eso llegará con los eventos).
 - **Treasury, fachada** `TreasuryContextFacade`: cuenta existe, tipo de cuenta, socio existe, `fetchCashBalanceAt` (aperturas más movimientos hasta la fecha), `fetchMovementsBetween` (entradas y salidas por origen, clave `INFLOW:SOURCE` u `OUTFLOW:SOURCE`, sin transferencias), `sumScheduledPayablesByWeek` y `sumScheduledInstallmentsByWeek` (por tipo de préstamo). Atajo: sumado en memoria y sin separar monedas (`CashFigures`). Expenses y Staff la usan para validar cuentas.

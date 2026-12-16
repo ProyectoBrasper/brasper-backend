@@ -56,7 +56,9 @@ public class SuppliersController {
     @PutMapping("/{id}")
     @PreAuthorize(CAN_WRITE)
     public ResponseEntity<?> update(@PathVariable Long id, @Valid @RequestBody UpdateSupplierResource resource) {
-        var command = new UpdateSupplierCommand(id, resource.businessName(), resource.phone());
+        // Blank or absent RUC and type keep the current ones; a malformed RUC is a 400 (global handler).
+        Ruc ruc = resource.ruc() == null || resource.ruc().isBlank() ? null : new Ruc(resource.ruc());
+        var command = new UpdateSupplierCommand(id, resource.businessName(), resource.phone(), ruc, resource.type());
         return supplierCommands.handle(command).fold(
                 supplier -> ResponseEntity.ok(SupplierResourceFromEntityAssembler.toResourceFromEntity(supplier)),
                 failure -> SupplierFailureResponseAssembler.toResponse(failure, messages));

@@ -118,4 +118,23 @@ class SuppliersControllerTest {
         create(token, company("20123456789")).andExpect(status().isForbidden());
         mockMvc.perform(get("/api/v1/suppliers")).andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void correctsRucAndTypeAndAsksACompanyForItsRuc() throws Exception {
+        String token = bearer("ana", Role.ROLE_ACCOUNTING);
+        int id = JsonPath.read(create(token, "{\"businessName\":\"Juan Perez\",\"type\":\"NATURAL_PERSON\"}")
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        create(token, company("20777000444")).andExpect(status().isCreated());
+        String url = "/api/v1/suppliers/" + id;
+
+        mockMvc.perform(put(url).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"businessName\":\"Perez EIRL\",\"type\":\"COMPANY\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("expenses.error.ruc-required-for-company"));
+        mockMvc.perform(put(url).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"businessName\":\"Perez EIRL\",\"type\":\"COMPANY\",\"ruc\":\"20777000444\"}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("expenses.error.duplicate-ruc"));
+        mockMvc.perform(put(url).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"businessName\":\"Perez EIRL\",\"type\":\"COMPANY\",\"ruc\":\"20777000555\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.type").value("COMPANY")).andExpect(jsonPath("$.ruc").value("20777000555"));
+    }
 }

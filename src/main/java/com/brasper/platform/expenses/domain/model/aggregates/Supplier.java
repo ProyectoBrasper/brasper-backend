@@ -28,11 +28,11 @@ public class Supplier {
     @Column(name = "business_name", nullable = false, length = 200)
     private String businessName;
 
-    @Column(unique = true, length = 11, updatable = false)
+    @Column(unique = true, length = 11)
     private Ruc ruc;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20, updatable = false)
+    @Column(nullable = false, length = 20)
     private SupplierType type;
 
     @Column(length = 30)
@@ -58,7 +58,15 @@ public class Supplier {
     }
 
     public void update(UpdateSupplierCommand command) {
-        this.businessName = requireName(command.businessName());
+        String newName = requireName(command.businessName());
+        SupplierType newType = command.type() != null ? command.type() : type;
+        Ruc newRuc = command.ruc() != null ? command.ruc() : ruc;
+        if (newType == SupplierType.COMPANY && newRuc == null) {
+            throw new IllegalArgumentException("A company supplier needs a RUC");
+        }
+        this.type = newType;
+        this.ruc = newRuc;
+        this.businessName = newName;
         this.phone = blankToNull(command.phone());
     }
 
