@@ -21,6 +21,11 @@ public class ClientQueryService {
         return clients.findAll();
     }
 
+    /** All of them, or only the active ({@code true}) or inactive ({@code false}) ones. Short lists: filtered in memory. */
+    public List<Client> findAll(Boolean active) {
+        return active == null ? findAll() : findAll().stream().filter(item -> item.isActive() == active).toList();
+    }
+
     public Optional<Client> findById(Long id) {
         return clients.findById(id);
     }

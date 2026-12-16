@@ -14,7 +14,7 @@ public final class ClientFailureResponseAssembler {
     public static ResponseEntity<ProblemDetail> toResponse(ClientCommandFailure failure, MessageSource messages) {
         String key = failure.messageKey();
         return switch (failure) {
-            case DUPLICATE_RUC -> ProblemDetailAssembler.conflict(messages, key);
+            case DUPLICATE_RUC, CLIENT_ALREADY_INACTIVE, CLIENT_ALREADY_ACTIVE -> ProblemDetailAssembler.conflict(messages, key);
             case CLIENT_NOT_FOUND -> ProblemDetailAssembler.notFound(messages, key);
         };
     }

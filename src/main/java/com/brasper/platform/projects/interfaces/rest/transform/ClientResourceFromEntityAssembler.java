@@ -10,6 +10,6 @@ public final class ClientResourceFromEntityAssembler {
 
     public static ClientResource toResourceFromEntity(Client client) {
         return new ClientResource(client.getId(), client.getBusinessName(), client.getRuc().value(),
-                client.getContactName(), client.getPhone(), client.getEmail());
+                client.getContactName(), client.getPhone(), client.getEmail(), client.isActive());
     }
 }

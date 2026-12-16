@@ -137,4 +137,22 @@ class SuppliersControllerTest {
                         .content("{\"businessName\":\"Perez EIRL\",\"type\":\"COMPANY\",\"ruc\":\"20777000555\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.type").value("COMPANY")).andExpect(jsonPath("$.ruc").value("20777000555"));
     }
+
+    @Test
+    void deactivatesAndReactivatesASupplier() throws Exception {
+        String token = bearer("ana", Role.ROLE_ACCOUNTING);
+        int id = JsonPath.read(create(token, company("20777000777")).andReturn().getResponse().getContentAsString(), "$.id");
+        String url = "/api/v1/suppliers/" + id;
+
+        mockMvc.perform(post(url + "/deactivate").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(false));
+        mockMvc.perform(get("/api/v1/suppliers?active=true").header("Authorization", token))
+                .andExpect(jsonPath("$[?(@.id == " + id + ")]").isEmpty());
+        mockMvc.perform(post(url + "/reactivate").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(true));
+        mockMvc.perform(post(url + "/reactivate").header("Authorization", token))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("expenses.error.supplier-already-active"));
+        mockMvc.perform(post("/api/v1/suppliers/999999/deactivate").header("Authorization", token))
+                .andExpect(status().isNotFound());
+    }
 }

@@ -1,6 +1,7 @@
 package com.brasper.platform.expenses.application.commandservices;
 
 import com.brasper.platform.expenses.domain.model.aggregates.Supplier;
+import com.brasper.platform.expenses.domain.model.commands.ChangeSupplierStatusCommand;
 import com.brasper.platform.expenses.domain.model.commands.CreateSupplierCommand;
 import com.brasper.platform.expenses.domain.model.commands.UpdateSupplierCommand;
 import com.brasper.platform.expenses.domain.model.valueobjects.SupplierType;
@@ -45,6 +46,25 @@ public class SupplierCommandService {
             return Result.failure(SupplierCommandFailure.DUPLICATE_RUC);
         }
         supplier.update(command);
+        return Result.success(suppliers.save(supplier));
+    }
+
+    /** Deactivates or reactivates; asking for the state it already has is a 409. */
+    @Transactional
+    public Result<Supplier, SupplierCommandFailure> handle(ChangeSupplierStatusCommand command) {
+        Supplier supplier = suppliers.findById(command.supplierId()).orElse(null);
+        if (supplier == null) {
+            return Result.failure(SupplierCommandFailure.SUPPLIER_NOT_FOUND);
+        }
+        if (command.active() == supplier.isActive()) {
+            return Result.failure(command.active()
+                    ? SupplierCommandFailure.SUPPLIER_ALREADY_ACTIVE : SupplierCommandFailure.SUPPLIER_ALREADY_INACTIVE);
+        }
+        if (command.active()) {
+            supplier.reactivate();
+        } else {
+            supplier.deactivate();
+        }
         return Result.success(suppliers.save(supplier));
     }
 }

@@ -3,6 +3,7 @@ package com.brasper.platform.expenses.interfaces.rest;
 import com.brasper.platform.expenses.application.commandservices.SupplierCommandFailure;
 import com.brasper.platform.expenses.application.commandservices.SupplierCommandService;
 import com.brasper.platform.expenses.application.queryservices.SupplierQueryService;
+import com.brasper.platform.expenses.domain.model.commands.ChangeSupplierStatusCommand;
 import com.brasper.platform.expenses.domain.model.commands.CreateSupplierCommand;
 import com.brasper.platform.expenses.domain.model.commands.UpdateSupplierCommand;
 import com.brasper.platform.expenses.interfaces.rest.resources.CreateSupplierResource;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Any signed-in user reads; management is read-only, so writes need admin, accounting or engineer. */
@@ -64,9 +66,29 @@ public class SuppliersController {
                 failure -> SupplierFailureResponseAssembler.toResponse(failure, messages));
     }
 
+    /** Deactivated, it stays in the history but takes no new expenses. */
+    @PostMapping("/{id}/deactivate")
+    @PreAuthorize(CAN_WRITE)
+    public ResponseEntity<?> deactivate(@PathVariable Long id) {
+        return changeStatus(id, false);
+    }
+
+    @PostMapping("/{id}/reactivate")
+    @PreAuthorize(CAN_WRITE)
+    public ResponseEntity<?> reactivate(@PathVariable Long id) {
+        return changeStatus(id, true);
+    }
+
+    private ResponseEntity<?> changeStatus(Long id, boolean active) {
+        return supplierCommands.handle(new ChangeSupplierStatusCommand(id, active)).fold(
+                supplier -> ResponseEntity.ok(SupplierResourceFromEntityAssembler.toResourceFromEntity(supplier)),
+                failure -> SupplierFailureResponseAssembler.toResponse(failure, messages));
+    }
+
+    /** {@code ?active=true} only the active ones (the selectors), {@code false} only the inactive ones, none: all. */
     @GetMapping
-    public ResponseEntity<?> list() {
-        return ResponseEntity.ok(supplierQueries.findAll().stream()
+    public ResponseEntity<?> list(@RequestParam(required = false) Boolean active) {
+        return ResponseEntity.ok(supplierQueries.findAll(active).stream()
                 .map(SupplierResourceFromEntityAssembler::toResourceFromEntity).toList());
     }
 
