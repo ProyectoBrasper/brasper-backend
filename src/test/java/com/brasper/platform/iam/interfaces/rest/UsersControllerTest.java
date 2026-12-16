@@ -1,5 +1,6 @@
 package com.brasper.platform.iam.interfaces.rest;
 
+import static org.hamcrest.Matchers.hasItems;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -58,7 +59,8 @@ class UsersControllerTest {
 
         mockMvc.perform(get("/api/v1/users").header("Authorization", token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(2))
+                // Contains, not exactly two: other test classes commit their own users to the shared database.
+                .andExpect(jsonPath("$[*].username", hasItems("root", "ana")))
                 .andExpect(jsonPath("$[0].passwordHash").doesNotExist());
         mockMvc.perform(get("/api/v1/users/" + root.getId()).header("Authorization", token))
                 .andExpect(status().isOk())
