@@ -67,6 +67,9 @@ class EmployeesControllerTest {
                         .content("{\"position\":\"Lead\",\"monthlySalary\":4000,\"currency\":\"PEN\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.position").value("Lead"))
                 .andExpect(jsonPath("$.monthlySalary").value(4000));
+        mockMvc.perform(put(URL + "/" + id).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"position\":\"Lead\",\"monthlySalary\":4000,\"currency\":\"PEN\",\"fullName\":\" Ana Pérez \"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.fullName").value("Ana Pérez"));
         send(token, URL + "/" + id + "/termination", "{\"terminatedOn\":\"2026-10-31\"}")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(false))
                 .andExpect(jsonPath("$.terminatedOn").value("2026-10-31"));

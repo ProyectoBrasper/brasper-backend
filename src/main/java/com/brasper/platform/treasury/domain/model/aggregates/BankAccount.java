@@ -4,6 +4,7 @@ import com.brasper.platform.shared.domain.model.valueobjects.Currency;
 import com.brasper.platform.shared.domain.model.valueobjects.Money;
 import com.brasper.platform.treasury.domain.model.commands.OpenBankAccountCommand;
 import com.brasper.platform.treasury.domain.model.commands.RegisterCashMovementCommand;
+import com.brasper.platform.treasury.domain.model.commands.UpdateBankAccountCommand;
 import com.brasper.platform.treasury.domain.model.entities.CashMovement;
 import com.brasper.platform.treasury.domain.model.valueobjects.AccountNumber;
 import com.brasper.platform.treasury.domain.model.valueobjects.AccountType;
@@ -41,24 +42,24 @@ public class BankAccount {
     private Long id;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20, updatable = false)
+    @Column(nullable = false, length = 20)
     private Bank bank;
 
-    @Column(name = "account_number", nullable = false, length = 50, updatable = false)
+    @Column(name = "account_number", nullable = false, length = 50)
     private AccountNumber accountNumber;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20, updatable = false)
+    @Column(nullable = false, length = 20)
     private AccountType type;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 3, updatable = false)
     private Currency currency;
 
-    @Column(name = "opening_balance", nullable = false, precision = 14, scale = 2, updatable = false)
+    @Column(name = "opening_balance", nullable = false, precision = 14, scale = 2)
     private BigDecimal openingBalance;
 
-    @Column(name = "opened_on", nullable = false, updatable = false)
+    @Column(name = "opened_on", nullable = false)
     private LocalDate openedOn;
 
     @OneToMany(mappedBy = "bankAccount", cascade = CascadeType.ALL)
@@ -78,15 +79,50 @@ public class BankAccount {
         this.accountNumber = Objects.requireNonNull(command.accountNumber(), "accountNumber");
         this.type = Objects.requireNonNull(command.type(), "type");
         this.currency = Objects.requireNonNull(command.currency(), "currency");
-        Money balance = Objects.requireNonNull(command.openingBalance(), "openingBalance");
+        this.openingBalance = requireOpeningBalance(command.openingBalance());
+        this.openedOn = Objects.requireNonNull(command.openedOn(), "openedOn");
+    }
+
+    /**
+     * Corrects a typo in how the account was opened. Bank and number can always change; type, opening balance and
+     * opening date only while the account has no movements, because balances and reports already rest on them.
+     */
+    public void update(UpdateBankAccountCommand command) {
+        Bank newBank = Objects.requireNonNull(command.bank(), "bank");
+        AccountNumber newNumber = Objects.requireNonNull(command.accountNumber(), "accountNumber");
+        AccountType newType = Objects.requireNonNull(command.type(), "type");
+        BigDecimal newBalance = requireOpeningBalance(command.openingBalance());
+        LocalDate newOpenedOn = Objects.requireNonNull(command.openedOn(), "openedOn");
+        if (hasMovements() && changesOpening(command)) {
+            throw new IllegalStateException("An account with movements keeps its type, opening balance and date");
+        }
+        this.bank = newBank;
+        this.accountNumber = newNumber;
+        this.type = newType;
+        this.openingBalance = newBalance;
+        this.openedOn = newOpenedOn;
+    }
+
+    /** Whether the command changes the type, the opening balance or the opening date. */
+    public boolean changesOpening(UpdateBankAccountCommand command) {
+        return command.type() != type
+                || command.openingBalance().amount().compareTo(openingBalance) != 0
+                || !command.openedOn().equals(openedOn);
+    }
+
+    public boolean hasMovements() {
+        return !movements.isEmpty();
+    }
+
+    private BigDecimal requireOpeningBalance(Money balance) {
+        Objects.requireNonNull(balance, "openingBalance");
         if (balance.currency() != currency) {
             throw new IllegalArgumentException("Opening balance currency must match account currency");
         }
         if (balance.amount().precision() > 14) {
             throw new IllegalArgumentException("Opening balance exceeds numeric(14,2)");
         }
-        this.openingBalance = balance.amount();
-        this.openedOn = Objects.requireNonNull(command.openedOn(), "openedOn");
+        return balance.amount();
     }
 
     public CashMovement registerMovement(RegisterCashMovementCommand command) {

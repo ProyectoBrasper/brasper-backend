@@ -67,4 +67,22 @@ class ClientCommandServiceTest {
         assertThat(service.handle(new UpdateClientCommand(9L, "X", null, null, null)).failure())
                 .contains(ClientCommandFailure.CLIENT_NOT_FOUND);
     }
+
+    @Test
+    void correctsTheRucUnlessAnotherClientHasIt() {
+        Client client = new Client(create());
+        Ruc corrected = new Ruc("20123456780");
+        Ruc taken = new Ruc("20999999999");
+        when(clients.findById(1L)).thenReturn(Optional.of(client));
+        when(clients.save(client)).thenReturn(client);
+        when(clients.existsByRuc(corrected)).thenReturn(false);
+        when(clients.existsByRuc(taken)).thenReturn(true);
+
+        assertThat(service.handle(new UpdateClientCommand(1L, "Linings", null, null, null, taken)).failure())
+                .contains(ClientCommandFailure.DUPLICATE_RUC);
+        assertThat(client.getRuc()).isEqualTo(RUC);
+        assertThat(service.handle(new UpdateClientCommand(1L, "Linings", null, null, null, corrected)).success()
+                .orElseThrow().getRuc()).isEqualTo(corrected);
+        assertThat(service.handle(new UpdateClientCommand(1L, "Linings", null, null, null, corrected)).isSuccess()).isTrue();
+    }
 }

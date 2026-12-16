@@ -1,5 +1,6 @@
 package com.brasper.platform.accounting.domain.model.aggregates;
 
+import com.brasper.platform.accounting.domain.model.commands.DescribeFixedAssetCommand;
 import com.brasper.platform.accounting.domain.model.commands.RegisterFixedAssetCommand;
 import com.brasper.platform.shared.domain.model.valueobjects.Currency;
 import com.brasper.platform.shared.domain.model.valueobjects.Money;
@@ -18,7 +19,7 @@ import java.util.Objects;
 @Table(name = "fixed_assets")
 public class FixedAsset {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
-    @Column(nullable = false, length = 300, updatable = false) private String description;
+    @Column(nullable = false, length = 300) private String description;
     @Column(name = "acquired_on", nullable = false, updatable = false) private LocalDate acquiredOn;
     @Enumerated(EnumType.STRING) @Column(nullable = false, length = 3, updatable = false) private Currency currency;
     @Column(name = "taxable_base", nullable = false, precision = 14, scale = 2, updatable = false)
@@ -33,9 +34,7 @@ public class FixedAsset {
 
     protected FixedAsset() { }
     public FixedAsset(RegisterFixedAssetCommand command, TaxRates rates) {
-        if (command.description() == null || command.description().isBlank() || command.description().strip().length() > 300) {
-            throw new IllegalArgumentException("Description is required and must not exceed 300 characters");
-        }
+        String validDescription = requireDescription(command.description());
         if (command.usefulLifeMonths() < 1 || command.usefulLifeMonths() > 600) {
             throw new IllegalArgumentException("Useful life must be between 1 and 600 months");
         }
@@ -44,7 +43,7 @@ public class FixedAsset {
         if (!base.isPositive() || base.amount().precision() > 14 || amounts.total().amount().precision() > 14) {
             throw new IllegalArgumentException("Amounts must be positive and fit numeric(14,2)");
         }
-        description = command.description().strip();
+        description = validDescription;
         acquiredOn = Objects.requireNonNull(command.acquiredOn(), "acquiredOn");
         taxableBase = base.amount(); igv = amounts.igv().amount(); total = amounts.total().amount();
         currency = base.currency(); usefulLifeMonths = command.usefulLifeMonths(); expenseId = command.expenseId();
@@ -63,6 +62,14 @@ public class FixedAsset {
     }
     public Money bookValueAt(LocalDate date) {
         return new Money(taxableBase, currency).subtract(accumulatedDepreciationAt(date));
+    }
+    /** Only the description, also on a disposed asset: amounts, dates and useful life are already in the books. */
+    public void describe(DescribeFixedAssetCommand command) { description = requireDescription(command.description()); }
+    private static String requireDescription(String description) {
+        if (description == null || description.isBlank() || description.strip().length() > 300) {
+            throw new IllegalArgumentException("Description is required and must not exceed 300 characters");
+        }
+        return description.strip();
     }
     public void dispose(LocalDate date) {
         if (disposedOn != null) throw new IllegalStateException("Asset is already disposed");

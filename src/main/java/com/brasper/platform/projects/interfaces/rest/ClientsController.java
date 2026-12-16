@@ -56,8 +56,10 @@ public class ClientsController {
     @PutMapping("/{id}")
     @PreAuthorize(CAN_WRITE)
     public ResponseEntity<?> update(@PathVariable Long id, @Valid @RequestBody UpdateClientResource resource) {
+        // Blank or absent RUC keeps the current one; a malformed one is a 400 (global handler).
+        Ruc ruc = resource.ruc() == null || resource.ruc().isBlank() ? null : new Ruc(resource.ruc());
         var command = new UpdateClientCommand(id, resource.businessName(), resource.contactName(),
-                resource.phone(), resource.email());
+                resource.phone(), resource.email(), ruc);
         return clientCommands.handle(command).fold(
                 client -> ResponseEntity.ok(ClientResourceFromEntityAssembler.toResourceFromEntity(client)),
                 failure -> ClientFailureResponseAssembler.toResponse(failure, messages));

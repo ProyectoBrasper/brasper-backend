@@ -90,4 +90,17 @@ class FixedAssetsControllerTest {
         mvc.perform(get(URL)).andExpect(status().isUnauthorized());
         mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(BODY)).andExpect(status().isUnauthorized());
     }
+    @Test void correctsTheDescriptionOnly() throws Exception {
+        String token = bearer(Role.ROLE_ACCOUNTING);
+        int id = JsonPath.read(send(token, URL, BODY).andReturn().getResponse().getContentAsString(), "$.id");
+        String body = "{\"description\":\" Laptop Dell \"}";
+        mvc.perform(put(URL + "/" + id).header("Authorization", token).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.description").value("Laptop Dell")).andExpect(jsonPath("$.total").value(1416));
+        mvc.perform(put(URL + "/999999").header("Authorization", token).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNotFound());
+        mvc.perform(put(URL + "/" + id).header("Authorization", token).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put(URL + "/" + id).header("Authorization", bearer(Role.ROLE_MANAGEMENT)).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+    }
 }

@@ -1,6 +1,7 @@
 package com.brasper.platform.accounting.application.commandservices;
 
 import com.brasper.platform.accounting.domain.model.aggregates.FixedAsset;
+import com.brasper.platform.accounting.domain.model.commands.DescribeFixedAssetCommand;
 import com.brasper.platform.accounting.domain.model.commands.DisposeFixedAssetCommand;
 import com.brasper.platform.accounting.domain.model.commands.RegisterFixedAssetCommand;
 import com.brasper.platform.accounting.domain.repositories.FixedAssetRepository;
@@ -111,6 +112,16 @@ public class FixedAssetCommandService {
             // Plain unit tests invoke this service without a transaction proxy.
         }
         return failure;
+    }
+
+    @Transactional
+    public Result<FixedAsset, FixedAssetCommandFailure> handle(DescribeFixedAssetCommand command) {
+        FixedAsset asset = assets.findById(command.fixedAssetId()).orElse(null);
+        if (asset == null) {
+            return Result.failure(FixedAssetCommandFailure.FIXED_ASSET_NOT_FOUND);
+        }
+        asset.describe(command);
+        return Result.success(assets.save(asset));
     }
 
     @Transactional

@@ -71,4 +71,17 @@ class LedgerAccountsControllerTest {
         mvc.perform(get(URL)).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/v1/journal-entries?year=2026&month=1")).andExpect(status().isUnauthorized());
     }
+    @Test void renamesAnAccountKeepingItsCode() throws Exception {
+        String token = bearer(Role.ROLE_ACCOUNTING);
+        int id = JsonPath.read(send(token, "102").andReturn().getResponse().getContentAsString(), "$.id");
+        String body = "{\"name\":\" Caja y bancos \"}";
+        mvc.perform(put(URL + "/" + id).header("Authorization", token).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Caja y bancos")).andExpect(jsonPath("$.code").value("102"));
+        mvc.perform(put(URL + "/999999").header("Authorization", token).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("accounting.error.ledger-account-not-found"));
+        mvc.perform(put(URL + "/" + id).header("Authorization", token).contentType(MediaType.APPLICATION_JSON).content("{\"name\":\" \"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put(URL + "/" + id).header("Authorization", bearer(Role.ROLE_MANAGEMENT)).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+    }
 }

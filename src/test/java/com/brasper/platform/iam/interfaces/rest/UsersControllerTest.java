@@ -1,5 +1,6 @@
 package com.brasper.platform.iam.interfaces.rest;
 
+import static org.hamcrest.Matchers.hasItems;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -58,7 +59,8 @@ class UsersControllerTest {
 
         mockMvc.perform(get("/api/v1/users").header("Authorization", token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(2))
+                // Contains, not exactly two: other test classes commit their own users to the shared database.
+                .andExpect(jsonPath("$[*].username", hasItems("root", "ana")))
                 .andExpect(jsonPath("$[0].passwordHash").doesNotExist());
         mockMvc.perform(get("/api/v1/users/" + root.getId()).header("Authorization", token))
                 .andExpect(status().isOk())
@@ -174,5 +176,28 @@ class UsersControllerTest {
         mockMvc.perform(put("/api/v1/users/" + root.getId() + "/role").header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"ROLE_BOSS\"}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void adminCorrectsAUsersFullName() throws Exception {
+        createUser("root", Role.ROLE_ADMIN);
+        User ana = createUser("ana", Role.ROLE_ENGINEER);
+        String token = bearer("root");
+        String body = "{\"fullName\":\" Ana Pérez \"}";
+
+        mockMvc.perform(put("/api/v1/users/" + ana.getId()).header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fullName").value("Ana Pérez"))
+                .andExpect(jsonPath("$.username").value("ana"));
+        mockMvc.perform(put("/api/v1/users/999999").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(put("/api/v1/users/" + ana.getId()).header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"fullName\":\" \"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put("/api/v1/users/" + ana.getId()).header("Authorization", bearer("ana"))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
     }
 }

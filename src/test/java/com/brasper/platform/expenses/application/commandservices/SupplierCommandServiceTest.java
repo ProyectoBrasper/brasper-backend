@@ -74,4 +74,25 @@ class SupplierCommandServiceTest {
         assertThat(service.handle(new UpdateSupplierCommand(9L, "X", null)).failure())
                 .contains(SupplierCommandFailure.SUPPLIER_NOT_FOUND);
     }
+
+    @Test
+    void correctsRucAndTypeKeepingACompanyWithARuc() {
+        Supplier person = new Supplier(new CreateSupplierCommand("Juan Perez", null, SupplierType.NATURAL_PERSON, null));
+        Ruc taken = new Ruc("20999999999");
+        when(suppliers.findById(2L)).thenReturn(Optional.of(person));
+        when(suppliers.save(person)).thenReturn(person);
+        when(suppliers.existsByRuc(taken)).thenReturn(true);
+        when(suppliers.existsByRuc(RUC)).thenReturn(false);
+
+        assertThat(service.handle(new UpdateSupplierCommand(2L, "Juan Perez", null, null, SupplierType.COMPANY)).failure())
+                .contains(SupplierCommandFailure.RUC_REQUIRED_FOR_COMPANY);
+        assertThat(service.handle(new UpdateSupplierCommand(2L, "Juan Perez", null, taken, SupplierType.COMPANY)).failure())
+                .contains(SupplierCommandFailure.DUPLICATE_RUC);
+        assertThat(person.getType()).isEqualTo(SupplierType.NATURAL_PERSON);
+
+        Supplier updated = service.handle(new UpdateSupplierCommand(2L, "Perez EIRL", null, RUC, SupplierType.COMPANY))
+                .success().orElseThrow();
+        assertThat(updated.getType()).isEqualTo(SupplierType.COMPANY);
+        assertThat(updated.getRuc()).isEqualTo(RUC);
+    }
 }

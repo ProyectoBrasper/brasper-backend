@@ -8,5 +8,7 @@ public record UpdateClientResource(
         @NotBlank @Size(max = 200) String businessName,
         @Size(max = 150) String contactName,
         @Size(max = 30) String phone,
-        @Email @Size(max = 150) String email) {
+        @Email @Size(max = 150) String email,
+        /** Optional: absent or blank keeps the current RUC. */
+        String ruc) {
 }

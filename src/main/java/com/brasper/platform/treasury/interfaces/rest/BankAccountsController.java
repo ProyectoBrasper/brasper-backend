@@ -10,12 +10,14 @@ import com.brasper.platform.treasury.domain.model.aggregates.BankAccount;
 import com.brasper.platform.treasury.domain.model.commands.OpenBankAccountCommand;
 import com.brasper.platform.treasury.domain.model.commands.RegisterCashMovementCommand;
 import com.brasper.platform.treasury.domain.model.commands.TransferFundsCommand;
+import com.brasper.platform.treasury.domain.model.commands.UpdateBankAccountCommand;
 import com.brasper.platform.treasury.domain.model.queries.GetCashMovementsByAccountAndPeriodQuery;
 import com.brasper.platform.treasury.domain.model.valueobjects.AccountNumber;
 import com.brasper.platform.treasury.domain.model.valueobjects.MovementSource;
 import com.brasper.platform.treasury.interfaces.rest.resources.OpenBankAccountResource;
 import com.brasper.platform.treasury.interfaces.rest.resources.RegisterAdjustmentResource;
 import com.brasper.platform.treasury.interfaces.rest.resources.TransferFundsResource;
+import com.brasper.platform.treasury.interfaces.rest.resources.UpdateBankAccountResource;
 import com.brasper.platform.treasury.interfaces.rest.transform.BankAccountFailureResponseAssembler;
 import com.brasper.platform.treasury.interfaces.rest.transform.BankAccountResourceAssembler;
 import jakarta.validation.Valid;
@@ -26,6 +28,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -57,6 +60,17 @@ public class BankAccountsController {
                 resource.type(), resource.currency(), new Money(resource.openingBalance(), resource.currency()),
                 resource.openedOn());
         return created(commands.handle(command));
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize(CAN_WRITE)
+    public ResponseEntity<?> update(@PathVariable Long id, @Valid @RequestBody UpdateBankAccountResource resource) {
+        return queries.findById(id).<ResponseEntity<?>>map(summary -> {
+            var command = new UpdateBankAccountCommand(id, resource.bank(), new AccountNumber(resource.accountNumber()),
+                    resource.type(), new Money(resource.openingBalance(), summary.account().getCurrency()),
+                    resource.openedOn());
+            return respond(commands.handle(command), HttpStatus.OK);
+        }).orElseGet(() -> notFound());
     }
 
     @GetMapping
@@ -102,11 +116,15 @@ public class BankAccountsController {
         }).orElseGet(() -> notFound());
     }
 
-    /** Answers with the account as {@code queries} sees it, because its lazy movements need a transaction. */
     private ResponseEntity<?> created(Result<BankAccount, BankAccountCommandFailure> result) {
+        return respond(result, HttpStatus.CREATED);
+    }
+
+    /** Answers with the account as {@code queries} sees it, because its lazy movements need a transaction. */
+    private ResponseEntity<?> respond(Result<BankAccount, BankAccountCommandFailure> result, HttpStatus status) {
         return result.<ResponseEntity<?>>fold(
                 account -> queries.findById(account.getId())
-                        .<ResponseEntity<?>>map(summary -> ResponseEntity.status(HttpStatus.CREATED)
+                        .<ResponseEntity<?>>map(summary -> ResponseEntity.status(status)
                                 .body(BankAccountResourceAssembler.toResource(summary)))
                         .orElseGet(() -> notFound()),
                 failure -> BankAccountFailureResponseAssembler.toResponse(failure, messages));

@@ -1,5 +1,6 @@
 package com.brasper.platform.accounting.application.commandservices;
 
+import com.brasper.platform.accounting.domain.model.commands.RenameLedgerAccountCommand;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -106,5 +107,17 @@ class LedgerCommandServiceTest {
                 .contains(LedgerCommandFailure.ALREADY_REVERSED);
         assertThat(service.handle(new ReverseJournalEntryCommand(9L, DAY)).failure())
                 .contains(LedgerCommandFailure.ENTRY_NOT_FOUND);
+    }
+
+    @Test
+    void renamesAnExistingAccountOnly() {
+        LedgerAccount cash = account(CASH);
+        when(accounts.findById(1L)).thenReturn(Optional.of(cash));
+        when(accounts.findById(2L)).thenReturn(Optional.empty());
+        when(accounts.save(any(LedgerAccount.class))).thenAnswer(call -> call.getArgument(0));
+
+        assertThat(service.handle(new RenameLedgerAccountCommand(1L, "Caja y bancos")).success().orElseThrow().getName())
+                .isEqualTo("Caja y bancos");
+        assertThat(service.handle(new RenameLedgerAccountCommand(2L, "Otra")).failure()).contains(LedgerCommandFailure.ACCOUNT_NOT_FOUND);
     }
 }

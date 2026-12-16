@@ -14,7 +14,7 @@ public final class BankAccountFailureResponseAssembler {
     public static ResponseEntity<ProblemDetail> toResponse(BankAccountCommandFailure failure, MessageSource messages) {
         String key = failure.messageKey();
         return switch (failure) {
-            case DUPLICATE_ACCOUNT_NUMBER -> ProblemDetailAssembler.conflict(messages, key);
+            case DUPLICATE_ACCOUNT_NUMBER, ACCOUNT_HAS_MOVEMENTS -> ProblemDetailAssembler.conflict(messages, key);
             case BANK_ACCOUNT_NOT_FOUND -> ProblemDetailAssembler.notFound(messages, key);
             case SAME_ACCOUNT, CURRENCY_MISMATCH -> ProblemDetailAssembler.badRequest(messages, key);
             case UNSUPPORTED_CURRENCY -> ProblemDetailAssembler.unprocessable(messages, key);

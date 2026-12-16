@@ -61,4 +61,17 @@ class SupplierTest {
         assertThatThrownBy(() -> supplier.update(new UpdateSupplierCommand(1L, "", null)))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void correctsRucAndTypeButACompanyKeepsNeedingARuc() {
+        Supplier supplier = new Supplier(new CreateSupplierCommand("Juan Perez", null, SupplierType.NATURAL_PERSON, null));
+        assertThatThrownBy(() -> supplier.update(new UpdateSupplierCommand(null, "Juan Perez", null, null, SupplierType.COMPANY)))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(supplier.getType()).isEqualTo(SupplierType.NATURAL_PERSON);
+
+        supplier.update(new UpdateSupplierCommand(null, "Perez EIRL", null, new Ruc("20123456789"), SupplierType.COMPANY));
+        supplier.update(new UpdateSupplierCommand(null, "Perez EIRL", "999"));
+        assertThat(supplier.getType()).isEqualTo(SupplierType.COMPANY);
+        assertThat(supplier.getRuc()).isEqualTo(new Ruc("20123456789"));
+    }
 }

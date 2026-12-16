@@ -7,6 +7,7 @@ import com.brasper.platform.shared.domain.model.valueobjects.Currency;
 import com.brasper.platform.shared.domain.model.valueobjects.Money;
 import com.brasper.platform.treasury.domain.model.commands.OpenBankAccountCommand;
 import com.brasper.platform.treasury.domain.model.commands.RegisterCashMovementCommand;
+import com.brasper.platform.treasury.domain.model.commands.UpdateBankAccountCommand;
 import com.brasper.platform.treasury.domain.model.valueobjects.AccountNumber;
 import com.brasper.platform.treasury.domain.model.valueobjects.AccountType;
 import com.brasper.platform.treasury.domain.model.valueobjects.Bank;
@@ -121,5 +122,62 @@ class BankAccountTest {
                 new OpenBankAccountCommand(Bank.BCP, NUMBER, AccountType.CHECKING, Currency.PEN, zero, null)}) {
             assertThatThrownBy(() -> new BankAccount(command)).isInstanceOf(NullPointerException.class);
         }
+    }
+
+    private static UpdateBankAccountCommand update(AccountType type, String opening, LocalDate openedOn) {
+        return new UpdateBankAccountCommand(null, Bank.BBVA, new AccountNumber(" 002-9 "), type,
+                new Money(new BigDecimal(opening), Currency.PEN), openedOn);
+    }
+
+    @Test
+    void correctsEverythingButTheCurrencyWhileTheAccountHasNoMovements() {
+        BankAccount account = new BankAccount(new OpenBankAccountCommand(Bank.BCP, NUMBER,
+                AccountType.CHECKING, Currency.PEN, Money.zero(Currency.PEN), OPENED_ON));
+        LocalDate later = OPENED_ON.plusDays(5);
+
+        account.update(update(AccountType.PETTY_CASH, "350.25", later));
+
+        assertThat(account.getBank()).isEqualTo(Bank.BBVA);
+        assertThat(account.getAccountNumber()).isEqualTo(new AccountNumber("002-9"));
+        assertThat(account.getType()).isEqualTo(AccountType.PETTY_CASH);
+        assertThat(account.getOpeningBalance()).isEqualTo(new Money(new BigDecimal("350.25"), Currency.PEN));
+        assertThat(account.getOpenedOn()).isEqualTo(later);
+        assertThat(account.getCurrency()).isEqualTo(Currency.PEN);
+    }
+
+    @Test
+    void withMovementsOnlyTheBankAndNumberChange() {
+        BankAccount account = new BankAccount(new OpenBankAccountCommand(Bank.BCP, NUMBER,
+                AccountType.CHECKING, Currency.PEN, new Money(new BigDecimal("100"), Currency.PEN), OPENED_ON));
+        account.registerMovement(new RegisterCashMovementCommand(null, OPENED_ON, MovementDirection.INFLOW,
+                new Money(BigDecimal.TEN, Currency.PEN), null, MovementSource.ADJUSTMENT, null));
+
+        assertThat(account.changesOpening(update(AccountType.CHECKING, "100.00", OPENED_ON))).isFalse();
+        account.update(update(AccountType.CHECKING, "100.00", OPENED_ON));
+        assertThat(account.getBank()).isEqualTo(Bank.BBVA);
+        assertThat(account.getAccountNumber()).isEqualTo(new AccountNumber("002-9"));
+
+        for (UpdateBankAccountCommand command : new UpdateBankAccountCommand[]{
+                update(AccountType.PETTY_CASH, "100", OPENED_ON),
+                update(AccountType.CHECKING, "101", OPENED_ON),
+                update(AccountType.CHECKING, "100", OPENED_ON.plusDays(1))}) {
+            assertThat(account.changesOpening(command)).isTrue();
+            assertThatThrownBy(() -> account.update(command)).isInstanceOf(IllegalStateException.class);
+        }
+        assertThat(account.getOpeningBalance()).isEqualTo(new Money(new BigDecimal("100"), Currency.PEN));
+        assertThat(account.currentBalance()).isEqualTo(new Money(new BigDecimal("110"), Currency.PEN));
+    }
+
+    @Test
+    void rejectsAnInvalidCorrectionWithoutChangingTheAccount() {
+        BankAccount account = new BankAccount(new OpenBankAccountCommand(Bank.BCP, NUMBER,
+                AccountType.CHECKING, Currency.PEN, Money.zero(Currency.PEN), OPENED_ON));
+        assertThatThrownBy(() -> account.update(new UpdateBankAccountCommand(null, Bank.BBVA, NUMBER,
+                AccountType.CHECKING, Money.zero(Currency.USD), OPENED_ON)))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> account.update(new UpdateBankAccountCommand(null, Bank.BBVA, NUMBER,
+                AccountType.CHECKING, Money.zero(Currency.PEN), null)))
+                .isInstanceOf(NullPointerException.class);
+        assertThat(account.getBank()).isEqualTo(Bank.BCP);
     }
 }

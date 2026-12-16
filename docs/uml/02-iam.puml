@@ -16,6 +16,7 @@ package "iam" {
     class UsersController <<rest-controller>> {
       +getAllUsers() : ResponseEntity<?>
       +getUserById(Long) : ResponseEntity<?>
+      +renameUser(Long, RenameUserResource) : ResponseEntity<?>
       +changeUserRole(Long, ChangeUserRoleResource) : ResponseEntity<?>
       +deactivateUser(Long) : ResponseEntity<?>
     }
@@ -103,6 +104,7 @@ package "iam" {
     interface UserCommandService <<application-service>> {
       +handle(SignInCommand) : Result<AuthenticatedUser, UserCommandFailure>
       +handle(SignUpCommand) : Result<User, UserCommandFailure>
+      +handle(RenameUserCommand) : Result<User, UserCommandFailure>
       +handle(ChangeUserRoleCommand) : Result<User, UserCommandFailure>
       +handle(DeactivateUserCommand) : Result<User, UserCommandFailure>
     }
@@ -177,6 +179,7 @@ package "iam" {
       -Instant createdAt
       -Instant updatedAt
       +User(SignUpCommand, String)
+      +rename(String) : void
       +changeRole(Role) : void
       +deactivate() : void
     }

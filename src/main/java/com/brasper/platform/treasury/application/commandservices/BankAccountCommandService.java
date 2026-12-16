@@ -5,6 +5,7 @@ import com.brasper.platform.treasury.domain.model.aggregates.BankAccount;
 import com.brasper.platform.treasury.domain.model.commands.OpenBankAccountCommand;
 import com.brasper.platform.treasury.domain.model.commands.RegisterCashMovementCommand;
 import com.brasper.platform.treasury.domain.model.commands.TransferFundsCommand;
+import com.brasper.platform.treasury.domain.model.commands.UpdateBankAccountCommand;
 import com.brasper.platform.treasury.domain.model.valueobjects.MovementDirection;
 import com.brasper.platform.treasury.domain.model.valueobjects.MovementSource;
 import com.brasper.platform.treasury.domain.repositories.BankAccountRepository;
@@ -29,6 +30,28 @@ public class BankAccountCommandService {
             return Result.failure(BankAccountCommandFailure.DUPLICATE_ACCOUNT_NUMBER);
         }
         return Result.success(accounts.save(new BankAccount(command)));
+    }
+
+    @Transactional
+    public Result<BankAccount, BankAccountCommandFailure> handle(UpdateBankAccountCommand command) {
+        BankAccount account = accounts.findById(command.bankAccountId()).orElse(null);
+        if (account == null) {
+            return Result.failure(BankAccountCommandFailure.BANK_ACCOUNT_NOT_FOUND);
+        }
+        if (command.openingBalance().currency() != account.getCurrency()) {
+            return Result.failure(BankAccountCommandFailure.CURRENCY_MISMATCH);
+        }
+        boolean numberTaken = accounts.findByAccountNumber(command.accountNumber())
+                .filter(other -> !other.getId().equals(account.getId()))
+                .isPresent();
+        if (numberTaken) {
+            return Result.failure(BankAccountCommandFailure.DUPLICATE_ACCOUNT_NUMBER);
+        }
+        if (account.hasMovements() && account.changesOpening(command)) {
+            return Result.failure(BankAccountCommandFailure.ACCOUNT_HAS_MOVEMENTS);
+        }
+        account.update(command);
+        return Result.success(accounts.save(account));
     }
 
     @Transactional

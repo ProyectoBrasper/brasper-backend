@@ -2,6 +2,7 @@ package com.brasper.platform.accounting.interfaces.rest;
 import com.brasper.platform.accounting.application.commandservices.LedgerCommandService;
 import com.brasper.platform.accounting.application.queryservices.LedgerQueryService;
 import com.brasper.platform.accounting.domain.model.commands.CreateLedgerAccountCommand;
+import com.brasper.platform.accounting.domain.model.commands.RenameLedgerAccountCommand;
 import com.brasper.platform.accounting.domain.model.valueobjects.AccountCode;
 import com.brasper.platform.accounting.interfaces.rest.resources.*;
 import com.brasper.platform.accounting.interfaces.rest.transform.*;
@@ -28,6 +29,12 @@ public class LedgerAccountsController {
         return commands.handle(new CreateLedgerAccountCommand(new AccountCode(resource.code()), resource.name(), resource.type()))
                 .<ResponseEntity<?>>fold(account -> ResponseEntity.created(URI.create("/api/v1/ledger-accounts/" + account.getId()))
                         .body(LedgerResourceAssembler.toResource(account)), failure -> LedgerFailureResponseAssembler.toResponse(failure, messages));
+    }
+    @PutMapping("/{id}") @PreAuthorize("hasAnyRole('ADMIN','ACCOUNTING')")
+    public ResponseEntity<?> rename(@PathVariable Long id, @Valid @RequestBody RenameLedgerAccountResource resource) {
+        return commands.handle(new RenameLedgerAccountCommand(id, resource.name())).<ResponseEntity<?>>fold(
+                account -> ResponseEntity.ok(LedgerResourceAssembler.toResource(account)),
+                failure -> LedgerFailureResponseAssembler.toResponse(failure, messages));
     }
     @GetMapping @PreAuthorize(READ)
     public ResponseEntity<?> list() {

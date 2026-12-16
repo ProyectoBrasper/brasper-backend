@@ -5,6 +5,7 @@ import com.brasper.platform.accounting.domain.model.aggregates.LedgerAccount;
 import com.brasper.platform.accounting.domain.model.commands.CreateLedgerAccountCommand;
 import com.brasper.platform.accounting.domain.model.commands.JournalLineData;
 import com.brasper.platform.accounting.domain.model.commands.RegisterJournalEntryCommand;
+import com.brasper.platform.accounting.domain.model.commands.RenameLedgerAccountCommand;
 import com.brasper.platform.accounting.domain.model.commands.ReverseJournalEntryCommand;
 import com.brasper.platform.accounting.domain.model.valueobjects.AccountCode;
 import com.brasper.platform.accounting.domain.model.valueobjects.EntrySource;
@@ -37,6 +38,16 @@ public class LedgerCommandService {
             return Result.failure(LedgerCommandFailure.DUPLICATE_ACCOUNT_CODE);
         }
         return Result.success(accounts.save(new LedgerAccount(command)));
+    }
+
+    @Transactional
+    public Result<LedgerAccount, LedgerCommandFailure> handle(RenameLedgerAccountCommand command) {
+        LedgerAccount account = accounts.findById(command.ledgerAccountId()).orElse(null);
+        if (account == null) {
+            return Result.failure(LedgerCommandFailure.ACCOUNT_NOT_FOUND);
+        }
+        account.rename(command);
+        return Result.success(accounts.save(account));
     }
 
     /** The aggregate enforces the double-entry rules; any violation is reported as an invalid entry. */

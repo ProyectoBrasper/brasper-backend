@@ -1,5 +1,6 @@
 package com.brasper.platform.iam.application.commandservices;
 
+import com.brasper.platform.iam.domain.model.commands.RenameUserCommand;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -300,5 +301,16 @@ class UserCommandServiceTest {
 
         assertThat(service.handle(new DeactivateUserCommand(1L)).isSuccess()).isTrue();
         assertThat(root.isActive()).isFalse();
+    }
+
+    @Test
+    void renamesAnExistingUser() {
+        User user = storedUser();
+        when(users.findById(1L)).thenReturn(Optional.of(user));
+        when(users.findById(9L)).thenReturn(Optional.empty());
+        when(users.save(user)).thenReturn(user);
+
+        assertThat(service.handle(new RenameUserCommand(1L, "Ana Pérez")).success().orElseThrow().getFullName()).isEqualTo("Ana Pérez");
+        assertThat(service.handle(new RenameUserCommand(9L, "Nadie")).failure()).contains(UserCommandFailure.USER_NOT_FOUND);
     }
 }

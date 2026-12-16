@@ -10,6 +10,7 @@ package "treasury" {
   package "interfaces.rest" {
     class BankAccountsController <<rest-controller>> {
       +openBankAccount(OpenBankAccountResource) : ResponseEntity<?>
+      +updateBankAccount(Long, UpdateBankAccountResource) : ResponseEntity<?>
       +getAllBankAccounts() : ResponseEntity<?>
       +getBankAccountById(Long) : ResponseEntity<?>
       +getMovements(Long, int, int) : ResponseEntity<?>
@@ -35,6 +36,7 @@ package "treasury" {
 
     class PartnersController <<rest-controller>> {
       +registerPartner(RegisterPartnerResource) : ResponseEntity<?>
+      +updatePartner(Long, UpdatePartnerResource) : ResponseEntity<?>
       +registerContribution(Long, RegisterContributionResource) : ResponseEntity<?>
       +getAllPartners() : ResponseEntity<?>
       +getContributionsByPeriod(int, int) : ResponseEntity<?>
@@ -58,6 +60,7 @@ package "treasury" {
       +String type
       +String currency
       +BigDecimal openingBalance
+      +LocalDate openedOn
       +BigDecimal currentBalance
     }
 
@@ -158,6 +161,19 @@ package "treasury" {
     class RegisterPartnerResource <<request-resource>> {
       +String fullName
       +String role
+    }
+
+    class UpdatePartnerResource <<request-resource>> {
+      +String fullName
+      +String role
+    }
+
+    class UpdateBankAccountResource <<request-resource>> {
+      +Bank bank
+      +String accountNumber
+      +AccountType type
+      +BigDecimal openingBalance
+      +LocalDate openedOn
     }
 
     class RegisterContributionResource <<request-resource>> {
@@ -266,6 +282,7 @@ package "treasury" {
   package "application.commandservices" {
     interface BankAccountCommandService <<application-service>> {
       +handle(OpenBankAccountCommand) : Result<BankAccount, BankAccountCommandFailure>
+      +handle(UpdateBankAccountCommand) : Result<BankAccount, BankAccountCommandFailure>
       +handle(RegisterCashMovementCommand) : Result<BankAccount, BankAccountCommandFailure>
       +handle(TransferFundsCommand) : Result<BankAccount, BankAccountCommandFailure>
     }
@@ -284,6 +301,7 @@ package "treasury" {
 
     interface PartnerCommandService <<application-service>> {
       +handle(RegisterPartnerCommand) : Result<Partner, PartnerCommandFailure>
+      +handle(UpdatePartnerCommand) : Result<Partner, PartnerCommandFailure>
       +handle(RegisterPartnerContributionCommand) : Result<Partner, PartnerCommandFailure>
     }
 
@@ -445,6 +463,9 @@ package "treasury" {
       -Instant createdAt
       -Instant updatedAt
       +BankAccount(OpenBankAccountCommand)
+      +update(UpdateBankAccountCommand) : void
+      +changesOpening(UpdateBankAccountCommand) : boolean
+      +hasMovements() : boolean
       +registerInflow(LocalDate, Money, String, MovementSource, Long) : CashMovement
       +registerOutflow(LocalDate, Money, String, MovementSource, Long) : CashMovement
       +balanceAt(LocalDate) : Money
@@ -499,6 +520,7 @@ package "treasury" {
       -Instant createdAt
       -Instant updatedAt
       +Partner(RegisterPartnerCommand)
+      +update(UpdatePartnerCommand) : void
       +registerContribution(RegisterPartnerContributionCommand) : PartnerContribution
       +totalContributed() : Money
       +contributedIn(Period) : Money
@@ -679,6 +701,21 @@ package "treasury" {
       +String role
     }
 
+    class UpdatePartnerCommand <<command>> {
+      +Long partnerId
+      +String fullName
+      +String role
+    }
+
+    class UpdateBankAccountCommand <<command>> {
+      +Long bankAccountId
+      +Bank bank
+      +AccountNumber accountNumber
+      +AccountType type
+      +Money openingBalance
+      +LocalDate openedOn
+    }
+
     class RegisterPartnerContributionCommand <<command>> {
       +Long partnerId
       +LocalDate contributedOn
@@ -838,6 +875,7 @@ package "org.springframework" {
 BankAccountsController --> BankAccountCommandService : invokes
 BankAccountsController --> BankAccountQueryService : invokes
 BankAccountsController ..> OpenBankAccountResource : accepts
+BankAccountsController ..> UpdateBankAccountResource : accepts
 BankAccountsController --> OpenBankAccountCommandFromResourceAssembler : uses
 BankAccountsController --> TransferFundsCommandFromResourceAssembler : uses
 BankAccountsController --> ResponseEntityFromTreasuryCommandResultAssembler : uses
@@ -858,6 +896,7 @@ LoansController --> ResponseEntityFromTreasuryQueryResultAssembler : uses
 PartnersController --> PartnerCommandService : invokes
 PartnersController --> PartnerQueryService : invokes
 PartnersController ..> RegisterContributionResource : accepts
+PartnersController ..> UpdatePartnerResource : accepts
 PartnersController --> RegisterContributionCommandFromResourceAssembler : uses
 PartnersController --> ResponseEntityFromTreasuryCommandResultAssembler : uses
 PartnersController --> ResponseEntityFromTreasuryQueryResultAssembler : uses
