@@ -20,6 +20,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -138,5 +139,54 @@ class BankAccountsWriteControllerTest {
                 + "\"currency\":\"PEN\",\"openingBalance\":0,\"openedOn\":\"2026-11-01\"}")
                 .andExpect(status().isForbidden());
         mockMvc.perform(get(URL)).andExpect(status().isUnauthorized());
+    }
+
+    private ResultActions put(String token, String url, String json) throws Exception {
+        return mockMvc.perform(MockMvcRequestBuilders.put(url).header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    private static String correction(String bank, String number, String opening, String openedOn) {
+        return "{\"bank\":\"%s\",\"accountNumber\":\"%s\",\"type\":\"CHECKING\",\"openingBalance\":%s,\"openedOn\":\"%s\"}"
+                .formatted(bank, number, opening, openedOn);
+    }
+
+    @Test
+    void correctsTheOpeningDataOnlyUntilTheFirstMovement() throws Exception {
+        String token = bearer("ana", Role.ROLE_ACCOUNTING);
+        int id = open(token, "001-1", "PEN", "100");
+        open(token, "001-2", "PEN", "0");
+
+        put(token, URL + "/" + id, correction("BBVA", "001-9", "250.50", "2026-10-15"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bank").value("BBVA"))
+                .andExpect(jsonPath("$.accountNumber").value("001-9"))
+                .andExpect(jsonPath("$.openedOn").value("2026-10-15"))
+                .andExpect(jsonPath("$.currentBalance").value(250.5));
+
+        send(token, URL + "/" + id + "/adjustments",
+                "{\"occurredOn\":\"2026-11-03\",\"direction\":\"INFLOW\",\"amount\":10}").andExpect(status().isCreated());
+        put(token, URL + "/" + id, correction("BBVA", "001-9", "300", "2026-10-15"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("treasury.error.bank-account-has-movements"));
+        put(token, URL + "/" + id, correction("BCP", "001-10", "250.5", "2026-10-15"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accountNumber").value("001-10"))
+                .andExpect(jsonPath("$.currentBalance").value(260.5));
+    }
+
+    @Test
+    void rejectsCorrectionsToATakenNumberUnknownAccountsBadBodiesAndReaders() throws Exception {
+        String token = bearer("ana", Role.ROLE_ADMIN);
+        int id = open(token, "001-1", "PEN", "0");
+        open(token, "001-2", "PEN", "0");
+
+        put(token, URL + "/" + id, correction("BCP", "001-2", "0", "2026-11-01"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("treasury.error.duplicate-account-number"));
+        put(token, URL + "/999999", correction("BCP", "001-3", "0", "2026-11-01")).andExpect(status().isNotFound());
+        put(token, URL + "/" + id, "{\"bank\":\"BCP\"}").andExpect(status().isBadRequest());
+        put(bearer("gerente", Role.ROLE_MANAGEMENT), URL + "/" + id, correction("BCP", "001-1", "0", "2026-11-01"))
+                .andExpect(status().isForbidden());
     }
 }

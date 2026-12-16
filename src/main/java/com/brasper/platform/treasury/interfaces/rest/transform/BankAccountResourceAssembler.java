@@ -14,7 +14,7 @@ public final class BankAccountResourceAssembler {
         var account = summary.account();
         return new BankAccountResource(account.getId(), account.getBank().name(), account.getAccountNumber().value(),
                 account.getType().name(), account.getCurrency().name(), account.getOpeningBalance().amount(),
-                summary.currentBalance().amount());
+                account.getOpenedOn(), summary.currentBalance().amount());
     }
 
     public static CashMovementResource toResource(CashMovement movement) {

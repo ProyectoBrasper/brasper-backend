@@ -1,6 +1,6 @@
 # Traspaso: estado del backend de Brasper
 
-Documento para retomar el trabajo en otra sesión (persona o agente). Última actualización: 2026-11-09, `develop` en el PR #139.
+Documento para retomar el trabajo en otra sesión (persona o agente). Última actualización: 2026-12-15, plan de CRUD fase 1 (corregir cuentas bancarias).
 Reglas del repo: `AGENTS.md`. Diseño de dominio: `docs/uml/` (empezar por `00-context-map.puml`).
 
 ## Cómo correr y verificar
@@ -62,7 +62,7 @@ Hecho (dominio, servicios, API y fachada salvo que se indique):
 - **Staff, dominio de costos fijos** (V26): `FixedCost` con pagos mensuales (`FixedCostPayment`), semanas esperadas 1..5, `paidIn`/`pendingIn` por periodo. Un costo SALARY exige empleado. Sin servicios ni API todavía. Del UML faltan `expectedWeeksIn`/`amountPerWeek` (se agregan cuando Reporting los pida) y `FixedCostPaidEvent` (con los demás eventos).
 - **Treasury, API de préstamos** (`/api/v1/loans`): registrar, listar (`?type=`), ver, programar cuota (`/{id}/installments`) y pagar cuota (`/{id}/installments/{installmentId}/payments`). Escritura solo ADMIN y ACCOUNTING.
 - **Treasury, API de pagos pendientes** (`/api/v1/payables`): crear, listar (`?status=`), ver, pagar (`/{id}/payments`, escribe en caja) y reprogramar (`PUT /{id}/schedule`). Escritura solo ADMIN y ACCOUNTING.
-- **Treasury, API de cuentas bancarias** (`/api/v1/bank-accounts`): listar, ver, movimientos por mes (`?year=&month=`), abrir cuenta, ajustes (`/{id}/adjustments`) y transferencias (`/transfers`). El monto va en la moneda de la cuenta (la de origen en transferencias). El saldo sale de `BankAccountQueryService` (los movimientos son lazy y `open-in-view` está apagado).
+- **Treasury, API de cuentas bancarias** (`/api/v1/bank-accounts`): listar, ver, movimientos por mes (`?year=&month=`), abrir cuenta, corregir (`PUT /{id}`: banco y número siempre; tipo, saldo inicial y fecha de apertura solo mientras la cuenta no tenga movimientos, si no 409 `bank-account-has-movements`; la moneda no cambia), ajustes (`/{id}/adjustments`) y transferencias (`/transfers`). La respuesta incluye `openedOn`. El monto va en la moneda de la cuenta (la de origen en transferencias). El saldo sale de `BankAccountQueryService` (los movimientos son lazy y `open-in-view` está apagado).
 
 Pendiente, en este orden sugerido:
 1. **Reporting** está completo (rentabilidad por proyecto, estado de resultados, balance general, flujo de caja y tablero).

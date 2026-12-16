@@ -7,7 +7,8 @@ public enum BankAccountCommandFailure implements CommandFailure {
     BANK_ACCOUNT_NOT_FOUND("treasury.error.bank-account-not-found"),
     SAME_ACCOUNT("treasury.error.same-account"),
     CURRENCY_MISMATCH("treasury.error.currency-mismatch"),
-    UNSUPPORTED_CURRENCY("treasury.error.unsupported-currency");
+    UNSUPPORTED_CURRENCY("treasury.error.unsupported-currency"),
+    ACCOUNT_HAS_MOVEMENTS("treasury.error.bank-account-has-movements");
 
     private final String messageKey;
 
