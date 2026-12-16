@@ -7,6 +7,7 @@ import com.brasper.platform.shared.domain.model.valueobjects.Currency;
 import com.brasper.platform.shared.domain.model.valueobjects.Money;
 import com.brasper.platform.treasury.domain.model.commands.RegisterPartnerCommand;
 import com.brasper.platform.treasury.domain.model.commands.RegisterPartnerContributionCommand;
+import com.brasper.platform.treasury.domain.model.commands.UpdatePartnerCommand;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
@@ -44,5 +45,31 @@ class PartnerTest {
                     .isInstanceOf(IllegalArgumentException.class);
         }
         assertThat(partner.getContributions()).isEmpty();
+    }
+
+    @Test
+    void correctsNameAndRoleKeepingContributions() {
+        Partner partner = new Partner(new RegisterPartnerCommand("Ana Peres", "Engineer"));
+        partner.registerContribution(new RegisterPartnerContributionCommand(null, LocalDate.of(2026, 1, 1),
+                new Money(BigDecimal.TEN, Currency.PEN), false, null, null, null));
+
+        partner.update(new UpdatePartnerCommand(null, " Ana Perez ", " "));
+
+        assertThat(partner.getFullName()).isEqualTo("Ana Perez");
+        assertThat(partner.getRole()).isNull();
+        assertThat(partner.getContributions()).hasSize(1);
+    }
+
+    @Test
+    void rejectsAnInvalidCorrectionWithoutChangingThePartner() {
+        Partner partner = new Partner(new RegisterPartnerCommand("Ana", "Engineer"));
+        for (UpdatePartnerCommand command : new UpdatePartnerCommand[]{
+                new UpdatePartnerCommand(null, " ", "Manager"),
+                new UpdatePartnerCommand(null, "x".repeat(201), "Manager"),
+                new UpdatePartnerCommand(null, "Beto", "x".repeat(101))}) {
+            assertThatThrownBy(() -> partner.update(command)).isInstanceOf(IllegalArgumentException.class);
+        }
+        assertThat(partner.getFullName()).isEqualTo("Ana");
+        assertThat(partner.getRole()).isEqualTo("Engineer");
     }
 }

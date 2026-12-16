@@ -36,6 +36,7 @@ package "treasury" {
 
     class PartnersController <<rest-controller>> {
       +registerPartner(RegisterPartnerResource) : ResponseEntity<?>
+      +updatePartner(Long, UpdatePartnerResource) : ResponseEntity<?>
       +registerContribution(Long, RegisterContributionResource) : ResponseEntity<?>
       +getAllPartners() : ResponseEntity<?>
       +getContributionsByPeriod(int, int) : ResponseEntity<?>
@@ -158,6 +159,11 @@ package "treasury" {
     }
 
     class RegisterPartnerResource <<request-resource>> {
+      +String fullName
+      +String role
+    }
+
+    class UpdatePartnerResource <<request-resource>> {
       +String fullName
       +String role
     }
@@ -295,6 +301,7 @@ package "treasury" {
 
     interface PartnerCommandService <<application-service>> {
       +handle(RegisterPartnerCommand) : Result<Partner, PartnerCommandFailure>
+      +handle(UpdatePartnerCommand) : Result<Partner, PartnerCommandFailure>
       +handle(RegisterPartnerContributionCommand) : Result<Partner, PartnerCommandFailure>
     }
 
@@ -513,6 +520,7 @@ package "treasury" {
       -Instant createdAt
       -Instant updatedAt
       +Partner(RegisterPartnerCommand)
+      +update(UpdatePartnerCommand) : void
       +registerContribution(RegisterPartnerContributionCommand) : PartnerContribution
       +totalContributed() : Money
       +contributedIn(Period) : Money
@@ -689,6 +697,12 @@ package "treasury" {
     }
 
     class RegisterPartnerCommand <<command>> {
+      +String fullName
+      +String role
+    }
+
+    class UpdatePartnerCommand <<command>> {
+      +Long partnerId
       +String fullName
       +String role
     }
@@ -882,6 +896,7 @@ LoansController --> ResponseEntityFromTreasuryQueryResultAssembler : uses
 PartnersController --> PartnerCommandService : invokes
 PartnersController --> PartnerQueryService : invokes
 PartnersController ..> RegisterContributionResource : accepts
+PartnersController ..> UpdatePartnerResource : accepts
 PartnersController --> RegisterContributionCommandFromResourceAssembler : uses
 PartnersController --> ResponseEntityFromTreasuryCommandResultAssembler : uses
 PartnersController --> ResponseEntityFromTreasuryQueryResultAssembler : uses

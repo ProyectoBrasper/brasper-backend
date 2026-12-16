@@ -28,6 +28,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -115,5 +116,28 @@ class PartnersControllerTest {
         mockMvc.perform(get(URL).header("Authorization", token)).andExpect(status().isOk());
         send(token, URL, "{\"fullName\":\"Luis Soto\"}").andExpect(status().isForbidden());
         mockMvc.perform(get(URL)).andExpect(status().isUnauthorized());
+    }
+
+    private ResultActions put(String token, String url, String json) throws Exception {
+        return mockMvc.perform(MockMvcRequestBuilders.put(url).header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    @Test
+    void accountingCorrectsAPartnerAndOnlyWritersCan() throws Exception {
+        String token = bearer("ana", Role.ROLE_ACCOUNTING);
+        int id = JsonPath.read(send(token, URL, PARTNER).andReturn().getResponse().getContentAsString(), "$.id");
+        send(token, URL, "{\"fullName\":\"Beto Diaz\"}").andExpect(status().isCreated());
+
+        put(token, URL + "/" + id, "{\"fullName\":\" Ana Pérez \",\"role\":\"Manager\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.fullName").value("Ana Pérez"))
+                .andExpect(jsonPath("$.role").value("Manager"));
+        put(token, URL + "/" + id, "{\"fullName\":\"Beto Diaz\"}").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("treasury.error.duplicate-partner"));
+        put(token, URL + "/999999", PARTNER).andExpect(status().isNotFound());
+        put(token, URL + "/" + id, "{\"fullName\":\"\"}").andExpect(status().isBadRequest());
+        put(bearer("gerente", Role.ROLE_MANAGEMENT), URL + "/" + id, PARTNER).andExpect(status().isForbidden());
     }
 }

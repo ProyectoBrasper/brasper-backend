@@ -8,8 +8,10 @@ import com.brasper.platform.treasury.application.queryservices.PartnerQueryServi
 import com.brasper.platform.treasury.domain.model.aggregates.Partner;
 import com.brasper.platform.treasury.domain.model.commands.RegisterPartnerCommand;
 import com.brasper.platform.treasury.domain.model.commands.RegisterPartnerContributionCommand;
+import com.brasper.platform.treasury.domain.model.commands.UpdatePartnerCommand;
 import com.brasper.platform.treasury.interfaces.rest.resources.RegisterContributionResource;
 import com.brasper.platform.treasury.interfaces.rest.resources.RegisterPartnerResource;
+import com.brasper.platform.treasury.interfaces.rest.resources.UpdatePartnerResource;
 import com.brasper.platform.treasury.interfaces.rest.transform.PartnerFailureResponseAssembler;
 import com.brasper.platform.treasury.interfaces.rest.transform.PartnerResourceAssembler;
 import jakarta.validation.Valid;
@@ -20,6 +22,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -46,6 +49,14 @@ public class PartnersController {
     @PreAuthorize(CAN_WRITE)
     public ResponseEntity<?> register(@Valid @RequestBody RegisterPartnerResource resource) {
         return created(commands.handle(new RegisterPartnerCommand(resource.fullName(), resource.role())));
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize(CAN_WRITE)
+    public ResponseEntity<?> update(@PathVariable Long id, @Valid @RequestBody UpdatePartnerResource resource) {
+        return commands.handle(new UpdatePartnerCommand(id, resource.fullName(), resource.role())).fold(
+                partner -> ResponseEntity.ok(PartnerResourceAssembler.toResource(partner)),
+                failure -> PartnerFailureResponseAssembler.toResponse(failure, messages));
     }
 
     @PostMapping("/{id}/contributions")

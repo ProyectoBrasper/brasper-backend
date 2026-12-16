@@ -2,6 +2,7 @@ package com.brasper.platform.treasury.domain.model.aggregates;
 
 import com.brasper.platform.treasury.domain.model.commands.RegisterPartnerCommand;
 import com.brasper.platform.treasury.domain.model.commands.RegisterPartnerContributionCommand;
+import com.brasper.platform.treasury.domain.model.commands.UpdatePartnerCommand;
 import com.brasper.platform.treasury.domain.model.entities.PartnerContribution;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -50,14 +51,31 @@ public class Partner {
     }
 
     public Partner(RegisterPartnerCommand command) {
-        if (command.fullName() == null || command.fullName().isBlank() || command.fullName().strip().length() > 200) {
+        this.fullName = requireFullName(command.fullName());
+        this.role = normalizeRole(command.role());
+    }
+
+    /** Corrects the name or the role; contributions keep pointing to the same partner. */
+    public void update(UpdatePartnerCommand command) {
+        String newFullName = requireFullName(command.fullName());
+        String newRole = normalizeRole(command.role());
+        this.fullName = newFullName;
+        this.role = newRole;
+    }
+
+    private static String requireFullName(String fullName) {
+        if (fullName == null || fullName.isBlank() || fullName.strip().length() > 200) {
             throw new IllegalArgumentException("Full name is required and must not exceed 200 characters");
         }
-        this.fullName = command.fullName().strip();
-        this.role = command.role() == null || command.role().isBlank() ? null : command.role().strip();
-        if (role != null && role.length() > 100) {
+        return fullName.strip();
+    }
+
+    private static String normalizeRole(String role) {
+        String value = role == null || role.isBlank() ? null : role.strip();
+        if (value != null && value.length() > 100) {
             throw new IllegalArgumentException("Role must not exceed 100 characters");
         }
+        return value;
     }
 
     public PartnerContribution registerContribution(RegisterPartnerContributionCommand command) {

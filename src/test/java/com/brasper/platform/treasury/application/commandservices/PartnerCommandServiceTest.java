@@ -13,6 +13,7 @@ import com.brasper.platform.treasury.domain.model.aggregates.BankAccount;
 import com.brasper.platform.treasury.domain.model.aggregates.Partner;
 import com.brasper.platform.treasury.domain.model.commands.RegisterPartnerCommand;
 import com.brasper.platform.treasury.domain.model.commands.RegisterPartnerContributionCommand;
+import com.brasper.platform.treasury.domain.model.commands.UpdatePartnerCommand;
 import com.brasper.platform.treasury.domain.repositories.BankAccountRepository;
 import com.brasper.platform.treasury.domain.repositories.PartnerRepository;
 import java.math.BigDecimal;
@@ -82,6 +83,35 @@ class PartnerCommandServiceTest {
         assertThat(service.handle(contribution(pen("10"), 9L)).failure())
                 .contains(PartnerCommandFailure.CONTRIBUTION_ACCOUNT_NOT_FOUND);
         assertThat(partner.getContributions()).isEmpty();
+        verify(partners, never()).save(any());
+    }
+
+    @Test
+    void correctsAPartnerKeepingOrChangingItsName() {
+        Partner partner = new Partner(new RegisterPartnerCommand("Ana Peres", null));
+        when(partners.findById(1L)).thenReturn(Optional.of(partner));
+        when(partners.save(any(Partner.class))).thenAnswer(call -> call.getArgument(0));
+        when(partners.existsByFullName("Ana Perez")).thenReturn(false);
+
+        assertThat(service.handle(new UpdatePartnerCommand(1L, " Ana Perez ", "Manager")).success().orElseThrow()
+                .getRole()).isEqualTo("Manager");
+        assertThat(service.handle(new UpdatePartnerCommand(1L, "Ana Perez", "Engineer")).success()).isPresent();
+        verify(partners).existsByFullName("Ana Perez");
+        assertThat(partner.getRole()).isEqualTo("Engineer");
+    }
+
+    @Test
+    void rejectsCorrectionsOfMissingPartnersOrToAnotherPartnersName() {
+        Partner partner = new Partner(new RegisterPartnerCommand("Ana Perez", null));
+        when(partners.findById(1L)).thenReturn(Optional.of(partner));
+        when(partners.findById(2L)).thenReturn(Optional.empty());
+        when(partners.existsByFullName("Beto Diaz")).thenReturn(true);
+
+        assertThat(service.handle(new UpdatePartnerCommand(2L, "Carla", null)).failure())
+                .contains(PartnerCommandFailure.PARTNER_NOT_FOUND);
+        assertThat(service.handle(new UpdatePartnerCommand(1L, "Beto Diaz", null)).failure())
+                .contains(PartnerCommandFailure.DUPLICATE_PARTNER);
+        assertThat(partner.getFullName()).isEqualTo("Ana Perez");
         verify(partners, never()).save(any());
     }
 }
