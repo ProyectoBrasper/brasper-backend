@@ -6,6 +6,7 @@ import com.brasper.platform.treasury.application.commandservices.PartnerCommandF
 import com.brasper.platform.treasury.application.commandservices.PartnerCommandService;
 import com.brasper.platform.treasury.application.queryservices.PartnerQueryService;
 import com.brasper.platform.treasury.domain.model.aggregates.Partner;
+import com.brasper.platform.treasury.domain.model.commands.ChangePartnerStatusCommand;
 import com.brasper.platform.treasury.domain.model.commands.RegisterPartnerCommand;
 import com.brasper.platform.treasury.domain.model.commands.RegisterPartnerContributionCommand;
 import com.brasper.platform.treasury.domain.model.commands.UpdatePartnerCommand;
@@ -25,6 +26,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Any signed-in user reads; partners and their contributions are written only by admin and accounting. */
@@ -68,9 +70,29 @@ public class PartnersController {
         return created(commands.handle(command));
     }
 
+    /** Deactivated, the partner keeps their contributions but takes no new ones. */
+    @PostMapping("/{id}/deactivate")
+    @PreAuthorize(CAN_WRITE)
+    public ResponseEntity<?> deactivate(@PathVariable Long id) {
+        return changeStatus(id, false);
+    }
+
+    @PostMapping("/{id}/reactivate")
+    @PreAuthorize(CAN_WRITE)
+    public ResponseEntity<?> reactivate(@PathVariable Long id) {
+        return changeStatus(id, true);
+    }
+
+    private ResponseEntity<?> changeStatus(Long id, boolean active) {
+        return commands.handle(new ChangePartnerStatusCommand(id, active)).fold(
+                partner -> ResponseEntity.ok(PartnerResourceAssembler.toResource(partner)),
+                failure -> PartnerFailureResponseAssembler.toResponse(failure, messages));
+    }
+
+    /** {@code ?active=true} only the active ones, {@code false} only the inactive ones, none: all. */
     @GetMapping
-    public ResponseEntity<?> list() {
-        return ResponseEntity.ok(queries.findAll().stream().map(PartnerResourceAssembler::toResource).toList());
+    public ResponseEntity<?> list(@RequestParam(required = false) Boolean active) {
+        return ResponseEntity.ok(queries.findAll(active).stream().map(PartnerResourceAssembler::toResource).toList());
     }
 
     @GetMapping("/{id}")

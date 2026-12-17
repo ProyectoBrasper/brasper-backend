@@ -140,4 +140,17 @@ class PartnersControllerTest {
         put(token, URL + "/" + id, "{\"fullName\":\"\"}").andExpect(status().isBadRequest());
         put(bearer("gerente", Role.ROLE_MANAGEMENT), URL + "/" + id, PARTNER).andExpect(status().isForbidden());
     }
+
+    @Test
+    void deactivatesAPartnerWhoThenTakesNoContributions() throws Exception {
+        String token = bearer("ana", Role.ROLE_ACCOUNTING);
+        int id = JsonPath.read(send(token, URL, PARTNER).andReturn().getResponse().getContentAsString(), "$.id");
+
+        send(token, URL + "/" + id + "/deactivate", "{}").andExpect(status().isOk()).andExpect(jsonPath("$.active").value(false));
+        send(token, URL + "/" + id + "/contributions", contribution("10", "null")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("treasury.error.partner-inactive"));
+        mockMvc.perform(get(URL + "?active=false").header("Authorization", token))
+                .andExpect(jsonPath("$[?(@.id == " + id + ")]").isNotEmpty());
+        send(token, URL + "/" + id + "/reactivate", "{}").andExpect(status().isOk()).andExpect(jsonPath("$.active").value(true));
+    }
 }

@@ -72,4 +72,17 @@ class PartnerTest {
         assertThat(partner.getFullName()).isEqualTo("Ana");
         assertThat(partner.getRole()).isEqualTo("Engineer");
     }
+
+    @Test
+    void anInactivePartnerTakesNoContributions() {
+        Partner partner = new Partner(new RegisterPartnerCommand("Ana", null));
+        partner.deactivate();
+        assertThatThrownBy(() -> partner.registerContribution(new RegisterPartnerContributionCommand(null,
+                LocalDate.of(2026, 1, 1), new Money(BigDecimal.TEN, Currency.PEN), false, null, null, null)))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(partner.getContributions()).isEmpty();
+        assertThatThrownBy(partner::deactivate).isInstanceOf(IllegalStateException.class);
+        partner.reactivate();
+        assertThat(partner.isActive()).isTrue();
+    }
 }

@@ -7,7 +7,10 @@ public enum PartnerCommandFailure implements CommandFailure {
     DUPLICATE_PARTNER("treasury.error.duplicate-partner"),
     INVALID_AMOUNT("treasury.error.invalid-contribution-amount"),
     CONTRIBUTION_ACCOUNT_NOT_FOUND("treasury.error.contribution-account-not-found"),
-    UNSUPPORTED_CURRENCY("treasury.error.unsupported-currency");
+    UNSUPPORTED_CURRENCY("treasury.error.unsupported-currency"),
+    PARTNER_INACTIVE("treasury.error.partner-inactive"),
+    PARTNER_ALREADY_INACTIVE("treasury.error.partner-already-inactive"),
+    PARTNER_ALREADY_ACTIVE("treasury.error.partner-already-active");
 
     private final String messageKey;
 

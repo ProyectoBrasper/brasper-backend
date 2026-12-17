@@ -37,6 +37,9 @@ public class Partner {
     @Column(length = 100)
     private String role;
 
+    @Column(nullable = false)
+    private boolean active = true;
+
     // shortcut: eager contributions for small histories, use paged queries when histories grow.
     @OneToMany(mappedBy = "partner", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
     private List<PartnerContribution> contributions = new ArrayList<>();
@@ -79,10 +82,32 @@ public class Partner {
     }
 
     public PartnerContribution registerContribution(RegisterPartnerContributionCommand command) {
+        if (!active) {
+            throw new IllegalStateException("Partner " + id + " is inactive");
+        }
         PartnerContribution contribution = new PartnerContribution(this, command);
         contributions.add(contribution);
         updatedAt = Instant.now();
         return contribution;
+    }
+
+    /** Stops taking contributions; the ones it made stay. */
+    public void deactivate() {
+        if (!active) {
+            throw new IllegalStateException("Already inactive");
+        }
+        active = false;
+    }
+
+    public void reactivate() {
+        if (active) {
+            throw new IllegalStateException("Already active");
+        }
+        active = true;
+    }
+
+    public boolean isActive() {
+        return active;
     }
 
     @PrePersist
