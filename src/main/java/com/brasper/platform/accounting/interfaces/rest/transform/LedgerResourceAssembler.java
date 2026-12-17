@@ -8,7 +8,7 @@ public final class LedgerResourceAssembler {
     private LedgerResourceAssembler() { }
     public static MoneyResource toResource(Money money) { return new MoneyResource(money.amount(), money.currency()); }
     public static LedgerAccountResource toResource(LedgerAccount account) {
-        return new LedgerAccountResource(account.getId(), account.getCode().value(), account.getName(), account.getType(), account.isActive());
+        return new LedgerAccountResource(account.getId(), account.getCode().value(), account.getName(), account.getType(), account.isActive(), account.isSystem());
     }
     public static JournalEntryResource toResource(JournalEntry entry) {
         return new JournalEntryResource(entry.getId(), entry.getEntryDate(), entry.getPeriod().year(), entry.getPeriod().month(),

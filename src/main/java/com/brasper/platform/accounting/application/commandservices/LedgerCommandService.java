@@ -2,6 +2,7 @@ package com.brasper.platform.accounting.application.commandservices;
 
 import com.brasper.platform.accounting.domain.model.aggregates.JournalEntry;
 import com.brasper.platform.accounting.domain.model.aggregates.LedgerAccount;
+import com.brasper.platform.accounting.domain.model.commands.ChangeLedgerAccountStatusCommand;
 import com.brasper.platform.accounting.domain.model.commands.CreateLedgerAccountCommand;
 import com.brasper.platform.accounting.domain.model.commands.JournalLineData;
 import com.brasper.platform.accounting.domain.model.commands.RegisterJournalEntryCommand;
@@ -47,6 +48,27 @@ public class LedgerCommandService {
             return Result.failure(LedgerCommandFailure.ACCOUNT_NOT_FOUND);
         }
         account.rename(command);
+        return Result.success(accounts.save(account));
+    }
+
+    /** Deactivates (never a system account) or reactivates; asking for the state it already has is a 409. */
+    @Transactional
+    public Result<LedgerAccount, LedgerCommandFailure> handle(ChangeLedgerAccountStatusCommand command) {
+        LedgerAccount account = accounts.findById(command.ledgerAccountId()).orElse(null);
+        if (account == null) {
+            return Result.failure(LedgerCommandFailure.ACCOUNT_NOT_FOUND);
+        }
+        if (command.active() == account.isActive()) {
+            return Result.failure(command.active()
+                    ? LedgerCommandFailure.ACCOUNT_ALREADY_ACTIVE : LedgerCommandFailure.ACCOUNT_ALREADY_INACTIVE);
+        }
+        if (command.active()) {
+            account.reactivate();
+        } else if (account.isSystem()) {
+            return Result.failure(LedgerCommandFailure.ACCOUNT_PROTECTED);
+        } else {
+            account.deactivate();
+        }
         return Result.success(accounts.save(account));
     }
 
