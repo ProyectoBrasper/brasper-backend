@@ -2,6 +2,7 @@ package com.brasper.platform.treasury.application.commandservices;
 
 import com.brasper.platform.shared.application.result.Result;
 import com.brasper.platform.treasury.domain.model.aggregates.BankAccount;
+import com.brasper.platform.treasury.domain.model.commands.ChangeBankAccountStatusCommand;
 import com.brasper.platform.treasury.domain.model.commands.OpenBankAccountCommand;
 import com.brasper.platform.treasury.domain.model.commands.RegisterCashMovementCommand;
 import com.brasper.platform.treasury.domain.model.commands.TransferFundsCommand;
@@ -60,6 +61,9 @@ public class BankAccountCommandService {
         if (account == null) {
             return Result.failure(BankAccountCommandFailure.BANK_ACCOUNT_NOT_FOUND);
         }
+        if (!account.isActive()) {
+            return Result.failure(BankAccountCommandFailure.ACCOUNT_INACTIVE);
+        }
         if (command.amount().currency() != account.getCurrency()) {
             return Result.failure(BankAccountCommandFailure.CURRENCY_MISMATCH);
         }
@@ -78,6 +82,9 @@ public class BankAccountCommandService {
         if (from == null || to == null) {
             return Result.failure(BankAccountCommandFailure.BANK_ACCOUNT_NOT_FOUND);
         }
+        if (!from.isActive() || !to.isActive()) {
+            return Result.failure(BankAccountCommandFailure.ACCOUNT_INACTIVE);
+        }
         if (command.amount().currency() != from.getCurrency() || from.getCurrency() != to.getCurrency()) {
             return Result.failure(BankAccountCommandFailure.CURRENCY_MISMATCH);
         }
@@ -91,5 +98,26 @@ public class BankAccountCommandService {
             MovementDirection direction, TransferFundsCommand command) {
         return new RegisterCashMovementCommand(account.getId(), command.transferredOn(), direction,
                 command.amount(), command.concept(), MovementSource.TRANSFER, counterpart.getId());
+    }
+
+    /** Deactivates (only with a zero balance) or reactivates; asking for the state it already has is a 409. */
+    @Transactional
+    public Result<BankAccount, BankAccountCommandFailure> handle(ChangeBankAccountStatusCommand command) {
+        BankAccount account = accounts.findById(command.bankAccountId()).orElse(null);
+        if (account == null) {
+            return Result.failure(BankAccountCommandFailure.BANK_ACCOUNT_NOT_FOUND);
+        }
+        if (command.active() == account.isActive()) {
+            return Result.failure(command.active()
+                    ? BankAccountCommandFailure.ACCOUNT_ALREADY_ACTIVE : BankAccountCommandFailure.ACCOUNT_ALREADY_INACTIVE);
+        }
+        if (command.active()) {
+            account.reactivate();
+        } else if (account.currentBalance().amount().signum() != 0) {
+            return Result.failure(BankAccountCommandFailure.BALANCE_NOT_ZERO);
+        } else {
+            account.deactivate();
+        }
+        return Result.success(accounts.save(account));
     }
 }

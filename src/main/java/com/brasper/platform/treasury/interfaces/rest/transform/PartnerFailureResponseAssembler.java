@@ -15,7 +15,8 @@ public final class PartnerFailureResponseAssembler {
         String key = failure.messageKey();
         return switch (failure) {
             case PARTNER_NOT_FOUND, CONTRIBUTION_ACCOUNT_NOT_FOUND -> ProblemDetailAssembler.notFound(messages, key);
-            case DUPLICATE_PARTNER -> ProblemDetailAssembler.conflict(messages, key);
+            case DUPLICATE_PARTNER, PARTNER_INACTIVE, PARTNER_ALREADY_INACTIVE, PARTNER_ALREADY_ACTIVE ->
+                    ProblemDetailAssembler.conflict(messages, key);
             case INVALID_AMOUNT -> ProblemDetailAssembler.badRequest(messages, key);
             case UNSUPPORTED_CURRENCY -> ProblemDetailAssembler.unprocessable(messages, key);
         };

@@ -11,7 +11,9 @@ package "treasury" {
     class BankAccountsController <<rest-controller>> {
       +openBankAccount(OpenBankAccountResource) : ResponseEntity<?>
       +updateBankAccount(Long, UpdateBankAccountResource) : ResponseEntity<?>
-      +getAllBankAccounts() : ResponseEntity<?>
+      +deactivateBankAccount(Long) : ResponseEntity<?>
+      +reactivateBankAccount(Long) : ResponseEntity<?>
+      +getAllBankAccounts(Boolean active) : ResponseEntity<?>
       +getBankAccountById(Long) : ResponseEntity<?>
       +getMovements(Long, int, int) : ResponseEntity<?>
       +registerAdjustment(Long, RegisterAdjustmentResource) : ResponseEntity<?>
@@ -38,7 +40,9 @@ package "treasury" {
       +registerPartner(RegisterPartnerResource) : ResponseEntity<?>
       +updatePartner(Long, UpdatePartnerResource) : ResponseEntity<?>
       +registerContribution(Long, RegisterContributionResource) : ResponseEntity<?>
-      +getAllPartners() : ResponseEntity<?>
+      +deactivatePartner(Long) : ResponseEntity<?>
+      +reactivatePartner(Long) : ResponseEntity<?>
+      +getAllPartners(Boolean active) : ResponseEntity<?>
       +getContributionsByPeriod(int, int) : ResponseEntity<?>
     }
   }
@@ -62,6 +66,7 @@ package "treasury" {
       +BigDecimal openingBalance
       +LocalDate openedOn
       +BigDecimal currentBalance
+      +boolean active
     }
 
     class RegisterAdjustmentResource <<request-resource>> {
@@ -283,6 +288,7 @@ package "treasury" {
     interface BankAccountCommandService <<application-service>> {
       +handle(OpenBankAccountCommand) : Result<BankAccount, BankAccountCommandFailure>
       +handle(UpdateBankAccountCommand) : Result<BankAccount, BankAccountCommandFailure>
+      +handle(ChangeBankAccountStatusCommand) : Result<BankAccount, BankAccountCommandFailure>
       +handle(RegisterCashMovementCommand) : Result<BankAccount, BankAccountCommandFailure>
       +handle(TransferFundsCommand) : Result<BankAccount, BankAccountCommandFailure>
     }
@@ -302,6 +308,7 @@ package "treasury" {
     interface PartnerCommandService <<application-service>> {
       +handle(RegisterPartnerCommand) : Result<Partner, PartnerCommandFailure>
       +handle(UpdatePartnerCommand) : Result<Partner, PartnerCommandFailure>
+      +handle(ChangePartnerStatusCommand) : Result<Partner, PartnerCommandFailure>
       +handle(RegisterPartnerContributionCommand) : Result<Partner, PartnerCommandFailure>
     }
 
@@ -460,12 +467,15 @@ package "treasury" {
       -Money openingBalance
       -LocalDate openedOn
       -List<CashMovement> movements
+      -boolean active
       -Instant createdAt
       -Instant updatedAt
       +BankAccount(OpenBankAccountCommand)
       +update(UpdateBankAccountCommand) : void
       +changesOpening(UpdateBankAccountCommand) : boolean
       +hasMovements() : boolean
+      +deactivate() : void
+      +reactivate() : void
       +registerInflow(LocalDate, Money, String, MovementSource, Long) : CashMovement
       +registerOutflow(LocalDate, Money, String, MovementSource, Long) : CashMovement
       +balanceAt(LocalDate) : Money
@@ -517,10 +527,13 @@ package "treasury" {
       -String fullName
       -String role
       -List<PartnerContribution> contributions
+      -boolean active
       -Instant createdAt
       -Instant updatedAt
       +Partner(RegisterPartnerCommand)
       +update(UpdatePartnerCommand) : void
+      +deactivate() : void
+      +reactivate() : void
       +registerContribution(RegisterPartnerContributionCommand) : PartnerContribution
       +totalContributed() : Money
       +contributedIn(Period) : Money

@@ -180,4 +180,25 @@ class BankAccountTest {
                 .isInstanceOf(NullPointerException.class);
         assertThat(account.getBank()).isEqualTo(Bank.BCP);
     }
+
+    @Test
+    void deactivatesOnlyWithAZeroBalanceAndThenTakesNoMovements() {
+        BankAccount account = new BankAccount(new OpenBankAccountCommand(Bank.BCP, NUMBER,
+                AccountType.CHECKING, Currency.PEN, new Money(BigDecimal.TEN, Currency.PEN), OPENED_ON));
+        assertThatThrownBy(account::deactivate).isInstanceOf(IllegalStateException.class);
+        assertThat(account.isActive()).isTrue();
+
+        account.registerMovement(new RegisterCashMovementCommand(null, OPENED_ON, MovementDirection.OUTFLOW,
+                new Money(BigDecimal.TEN, Currency.PEN), null, MovementSource.ADJUSTMENT, null));
+        account.deactivate();
+        assertThat(account.isActive()).isFalse();
+        assertThatThrownBy(account::deactivate).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> account.registerMovement(new RegisterCashMovementCommand(null, OPENED_ON,
+                MovementDirection.INFLOW, new Money(BigDecimal.ONE, Currency.PEN), null, MovementSource.ADJUSTMENT, null)))
+                .isInstanceOf(IllegalStateException.class);
+
+        account.reactivate();
+        assertThat(account.isActive()).isTrue();
+        assertThatThrownBy(account::reactivate).isInstanceOf(IllegalStateException.class);
+    }
 }

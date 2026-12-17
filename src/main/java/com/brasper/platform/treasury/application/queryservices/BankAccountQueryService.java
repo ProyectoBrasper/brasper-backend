@@ -26,6 +26,12 @@ public class BankAccountQueryService {
         return accounts.findAll().stream().map(BankAccountQueryService::summarize).toList();
     }
 
+    /** All, or only the active ({@code true}) or inactive ({@code false}) ones. Short list: filtered in memory. */
+    public List<BankAccountSummary> findAll(Boolean active) {
+        return active == null ? findAll()
+                : findAll().stream().filter(summary -> summary.account().isActive() == active).toList();
+    }
+
     public Optional<BankAccountSummary> findById(Long id) {
         return accounts.findById(id).map(BankAccountQueryService::summarize);
     }

@@ -5,5 +5,5 @@ import java.time.LocalDate;
 
 public record BankAccountResource(Long id, String bank, String accountNumber, String type, String currency,
                                   BigDecimal openingBalance, LocalDate openedOn,
-                                  BigDecimal currentBalance) {
+                                  BigDecimal currentBalance, boolean active) {
 }

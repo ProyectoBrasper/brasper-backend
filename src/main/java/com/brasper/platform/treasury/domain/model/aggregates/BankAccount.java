@@ -65,6 +65,9 @@ public class BankAccount {
     @OneToMany(mappedBy = "bankAccount", cascade = CascadeType.ALL)
     private List<CashMovement> movements = new ArrayList<>();
 
+    @Column(nullable = false)
+    private boolean active = true;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -126,6 +129,9 @@ public class BankAccount {
     }
 
     public CashMovement registerMovement(RegisterCashMovementCommand command) {
+        if (!active) {
+            throw new IllegalStateException("Bank account " + id + " is inactive");
+        }
         if (!Objects.equals(id, command.bankAccountId())) {
             throw new IllegalArgumentException("Movement must belong to this account");
         }
@@ -147,6 +153,28 @@ public class BankAccount {
 
     public List<CashMovement> getMovements() {
         return List.copyOf(movements);
+    }
+
+    /** Only an account with a zero balance stops taking movements; its history stays. */
+    public void deactivate() {
+        if (!active) {
+            throw new IllegalStateException("Already inactive");
+        }
+        if (currentBalance().amount().signum() != 0) {
+            throw new IllegalStateException("Only an account with a zero balance can be deactivated");
+        }
+        active = false;
+    }
+
+    public void reactivate() {
+        if (active) {
+            throw new IllegalStateException("Already active");
+        }
+        active = true;
+    }
+
+    public boolean isActive() {
+        return active;
     }
 
     @PrePersist
