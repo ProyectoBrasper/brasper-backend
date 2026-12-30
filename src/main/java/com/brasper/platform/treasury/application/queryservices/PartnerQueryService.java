@@ -21,6 +21,11 @@ public class PartnerQueryService {
         return partners.findAll();
     }
 
+    /** All, or only the active ({@code true}) or inactive ({@code false}) ones. Short list: filtered in memory. */
+    public List<Partner> findAll(Boolean active) {
+        return active == null ? findAll() : findAll().stream().filter(partner -> partner.isActive() == active).toList();
+    }
+
     public Optional<Partner> findById(Long id) {
         return partners.findById(id);
     }

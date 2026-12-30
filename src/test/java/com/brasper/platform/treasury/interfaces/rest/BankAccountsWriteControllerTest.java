@@ -189,4 +189,23 @@ class BankAccountsWriteControllerTest {
         put(bearer("gerente", Role.ROLE_MANAGEMENT), URL + "/" + id, correction("BCP", "001-1", "0", "2026-11-01"))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void deactivatesAnEmptyAccountWhichThenTakesNoMovements() throws Exception {
+        String token = bearer("ana", Role.ROLE_ACCOUNTING);
+        int id = open(token, "001-77", "PEN", "50");
+        String url = URL + "/" + id;
+
+        send(token, url + "/deactivate", "{}").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("treasury.error.bank-account-balance-not-zero"));
+        send(token, url + "/adjustments", "{\"occurredOn\":\"2026-11-03\",\"direction\":\"OUTFLOW\",\"amount\":50}")
+                .andExpect(status().isCreated());
+        send(token, url + "/deactivate", "{}").andExpect(status().isOk()).andExpect(jsonPath("$.active").value(false));
+        send(token, url + "/adjustments", "{\"occurredOn\":\"2026-11-04\",\"direction\":\"INFLOW\",\"amount\":5}")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("treasury.error.bank-account-inactive"));
+        mockMvc.perform(get(URL + "?active=true").header("Authorization", token))
+                .andExpect(jsonPath("$[?(@.id == " + id + ")]").isEmpty());
+        send(token, url + "/reactivate", "{}").andExpect(status().isOk()).andExpect(jsonPath("$.active").value(true));
+        send(bearer("gerente", Role.ROLE_MANAGEMENT), url + "/deactivate", "{}").andExpect(status().isForbidden());
+    }
 }

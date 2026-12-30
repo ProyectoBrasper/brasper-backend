@@ -19,6 +19,7 @@ public final class PartnerResourceAssembler {
                 .toList();
         BigDecimal total = contributions.stream().map(ContributionResource::amount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        return new PartnerResource(partner.getId(), partner.getFullName(), partner.getRole(), total, contributions);
+        return new PartnerResource(partner.getId(), partner.getFullName(), partner.getRole(), total, contributions,
+                partner.isActive());
     }
 }

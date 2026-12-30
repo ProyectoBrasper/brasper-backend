@@ -84,4 +84,24 @@ class LedgerAccountsControllerTest {
         mvc.perform(put(URL + "/" + id).header("Authorization", bearer(Role.ROLE_MANAGEMENT)).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isForbidden());
     }
+    @Test void deactivatesAndReactivatesAUserAccountButNotASystemOne() throws Exception {
+        String token = bearer(Role.ROLE_ACCOUNTING);
+        int id = JsonPath.read(send(token, "103").andReturn().getResponse().getContentAsString(), "$.id");
+        mvc.perform(post(URL + "/" + id + "/deactivate").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(false)).andExpect(jsonPath("$.system").value(false));
+        mvc.perform(post(URL + "/" + id + "/deactivate").header("Authorization", token))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("accounting.error.ledger-account-already-inactive"));
+        mvc.perform(get(URL + "?active=false").header("Authorization", token)).andExpect(jsonPath("$[?(@.code == '103')]").isNotEmpty());
+        mvc.perform(get(URL + "?active=true").header("Authorization", token)).andExpect(jsonPath("$[?(@.code == '103')]").isEmpty());
+        mvc.perform(post(URL + "/" + id + "/reactivate").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(true));
+        mvc.perform(post(URL + "/" + id + "/reactivate").header("Authorization", token))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("accounting.error.ledger-account-already-active"));
+        java.util.List<Integer> cash = JsonPath.read(mvc.perform(get(URL).header("Authorization", token)).andReturn().getResponse()
+                .getContentAsString(), "$[?(@.code == '10' && @.system == true)].id");
+        mvc.perform(post(URL + "/" + cash.getFirst() + "/deactivate").header("Authorization", token))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("accounting.error.ledger-account-protected"));
+        mvc.perform(post(URL + "/999999/deactivate").header("Authorization", token)).andExpect(status().isNotFound());
+        mvc.perform(post(URL + "/" + id + "/deactivate").header("Authorization", bearer(Role.ROLE_MANAGEMENT))).andExpect(status().isForbidden());
+    }
 }

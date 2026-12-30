@@ -15,16 +15,30 @@ class LedgerAccountTest {
         return new LedgerAccount(new CreateLedgerAccountCommand(CODE, name, LedgerAccountType.ASSET));
     }
     @Test
-    void createsAndDeactivatesIdempotently() {
+    void createsAnActiveSystemAccount() {
         LedgerAccount account = create(" Cash ");
         assertThat(account).extracting(LedgerAccount::getCode, LedgerAccount::getName,
-                LedgerAccount::getType, LedgerAccount::isActive)
-                .containsExactly(CODE, "Cash", LedgerAccountType.ASSET, true);
-        account.deactivate();
-        assertThat(account.isActive()).isFalse();
-        account.deactivate();
-        assertThat(account.isActive()).isFalse();
+                LedgerAccount::getType, LedgerAccount::isActive, LedgerAccount::isSystem)
+                .containsExactly(CODE, "Cash", LedgerAccountType.ASSET, true, true);
         assertThat(create("x".repeat(200)).getName()).hasSize(200);
+    }
+    @Test
+    void deactivatesAndReactivatesOnlyFromTheOtherState() {
+        LedgerAccount account = new LedgerAccount(new CreateLedgerAccountCommand(new AccountCode("104"), "Petty cash", LedgerAccountType.ASSET));
+        assertThat(account.isSystem()).isFalse();
+        account.deactivate();
+        assertThat(account.isActive()).isFalse();
+        assertThatThrownBy(account::deactivate).isInstanceOf(IllegalStateException.class);
+        account.reactivate();
+        assertThat(account.isActive()).isTrue();
+        assertThatThrownBy(account::reactivate).isInstanceOf(IllegalStateException.class);
+    }
+    @Test
+    void neverDeactivatesASystemAccount() {
+        LedgerAccount account = create("Cash");
+        assertThatThrownBy(account::deactivate).isInstanceOf(IllegalStateException.class);
+        assertThat(account.isActive()).isTrue();
+        assertThat(LedgerAccount.SYSTEM_CODES).hasSize(21);
     }
     @Test
     void rejectsInvalidNameAndMissingValues() {

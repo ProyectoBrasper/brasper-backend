@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import com.brasper.platform.accounting.domain.model.aggregates.JournalEntry;
 import com.brasper.platform.accounting.domain.model.aggregates.LedgerAccount;
+import com.brasper.platform.accounting.domain.model.commands.ChangeLedgerAccountStatusCommand;
 import com.brasper.platform.accounting.domain.model.commands.CreateLedgerAccountCommand;
 import com.brasper.platform.accounting.domain.model.commands.JournalLineData;
 import com.brasper.platform.accounting.domain.model.commands.RegisterJournalEntryCommand;
@@ -32,7 +33,8 @@ class LedgerCommandServiceTest {
 
     private static final LocalDate DAY = LocalDate.of(2026, 11, 30);
     private static final AccountCode CASH = new AccountCode("10");
-    private static final AccountCode SALES = new AccountCode("70");
+    /** A sub-account the user created: the seeded 70 can never be inactive. */
+    private static final AccountCode SALES = new AccountCode("701");
 
     private final LedgerAccountRepository accounts = mock(LedgerAccountRepository.class);
     private final JournalEntryRepository entries = mock(JournalEntryRepository.class);
@@ -119,5 +121,31 @@ class LedgerCommandServiceTest {
         assertThat(service.handle(new RenameLedgerAccountCommand(1L, "Caja y bancos")).success().orElseThrow().getName())
                 .isEqualTo("Caja y bancos");
         assertThat(service.handle(new RenameLedgerAccountCommand(2L, "Otra")).failure()).contains(LedgerCommandFailure.ACCOUNT_NOT_FOUND);
+    }
+
+    @Test
+    void deactivatesAndReactivatesAUserAccount() {
+        LedgerAccount sales = account(SALES);
+        when(accounts.findById(1L)).thenReturn(Optional.of(sales));
+        when(accounts.save(any(LedgerAccount.class))).thenAnswer(call -> call.getArgument(0));
+
+        assertThat(service.handle(new ChangeLedgerAccountStatusCommand(1L, false)).success().orElseThrow().isActive()).isFalse();
+        assertThat(service.handle(new ChangeLedgerAccountStatusCommand(1L, false)).failure())
+                .contains(LedgerCommandFailure.ACCOUNT_ALREADY_INACTIVE);
+        assertThat(service.handle(new ChangeLedgerAccountStatusCommand(1L, true)).success().orElseThrow().isActive()).isTrue();
+        assertThat(service.handle(new ChangeLedgerAccountStatusCommand(1L, true)).failure())
+                .contains(LedgerCommandFailure.ACCOUNT_ALREADY_ACTIVE);
+    }
+
+    @Test
+    void neverDeactivatesASystemAccountNorAnUnknownOne() {
+        when(accounts.findById(1L)).thenReturn(Optional.of(account(CASH)));
+        when(accounts.findById(2L)).thenReturn(Optional.empty());
+
+        assertThat(service.handle(new ChangeLedgerAccountStatusCommand(1L, false)).failure())
+                .contains(LedgerCommandFailure.ACCOUNT_PROTECTED);
+        assertThat(service.handle(new ChangeLedgerAccountStatusCommand(2L, false)).failure())
+                .contains(LedgerCommandFailure.ACCOUNT_NOT_FOUND);
+        verify(accounts, never()).save(any());
     }
 }

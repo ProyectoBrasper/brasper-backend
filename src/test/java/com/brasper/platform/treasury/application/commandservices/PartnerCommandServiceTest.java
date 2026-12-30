@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.brasper.platform.treasury.domain.model.commands.ChangePartnerStatusCommand;
 import com.brasper.platform.shared.domain.model.valueobjects.Currency;
 import com.brasper.platform.shared.domain.model.valueobjects.Money;
 import com.brasper.platform.treasury.domain.model.aggregates.BankAccount;
@@ -113,5 +114,20 @@ class PartnerCommandServiceTest {
                 .contains(PartnerCommandFailure.DUPLICATE_PARTNER);
         assertThat(partner.getFullName()).isEqualTo("Ana Perez");
         verify(partners, never()).save(any());
+    }
+
+    @Test
+    void deactivatesAPartnerWhoThenTakesNoContributions() {
+        Partner partner = new Partner(new RegisterPartnerCommand("Ana Perez", null));
+        when(partners.findById(1L)).thenReturn(Optional.of(partner));
+        when(partners.save(any(Partner.class))).thenAnswer(call -> call.getArgument(0));
+
+        assertThat(service.handle(new ChangePartnerStatusCommand(1L, false)).success().orElseThrow().isActive()).isFalse();
+        assertThat(service.handle(new ChangePartnerStatusCommand(1L, false)).failure())
+                .contains(PartnerCommandFailure.PARTNER_ALREADY_INACTIVE);
+        assertThat(service.handle(contribution(pen("10"), null)).failure()).contains(PartnerCommandFailure.PARTNER_INACTIVE);
+        assertThat(service.handle(new ChangePartnerStatusCommand(1L, true)).success().orElseThrow().isActive()).isTrue();
+        assertThat(service.handle(new ChangePartnerStatusCommand(1L, true)).failure())
+                .contains(PartnerCommandFailure.PARTNER_ALREADY_ACTIVE);
     }
 }

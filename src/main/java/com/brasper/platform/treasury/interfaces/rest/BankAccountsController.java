@@ -7,6 +7,7 @@ import com.brasper.platform.treasury.application.commandservices.BankAccountComm
 import com.brasper.platform.treasury.application.commandservices.BankAccountCommandService;
 import com.brasper.platform.treasury.application.queryservices.BankAccountQueryService;
 import com.brasper.platform.treasury.domain.model.aggregates.BankAccount;
+import com.brasper.platform.treasury.domain.model.commands.ChangeBankAccountStatusCommand;
 import com.brasper.platform.treasury.domain.model.commands.OpenBankAccountCommand;
 import com.brasper.platform.treasury.domain.model.commands.RegisterCashMovementCommand;
 import com.brasper.platform.treasury.domain.model.commands.TransferFundsCommand;
@@ -73,9 +74,23 @@ public class BankAccountsController {
         }).orElseGet(() -> notFound());
     }
 
+    /** Only with a zero balance; deactivated, it keeps its history but takes no new movements. */
+    @PostMapping("/{id}/deactivate")
+    @PreAuthorize(CAN_WRITE)
+    public ResponseEntity<?> deactivate(@PathVariable Long id) {
+        return respond(commands.handle(new ChangeBankAccountStatusCommand(id, false)), HttpStatus.OK);
+    }
+
+    @PostMapping("/{id}/reactivate")
+    @PreAuthorize(CAN_WRITE)
+    public ResponseEntity<?> reactivate(@PathVariable Long id) {
+        return respond(commands.handle(new ChangeBankAccountStatusCommand(id, true)), HttpStatus.OK);
+    }
+
+    /** {@code ?active=true} only the active ones (the pickers), {@code false} only the inactive ones, none: all. */
     @GetMapping
-    public ResponseEntity<?> list() {
-        return ResponseEntity.ok(queries.findAll().stream().map(BankAccountResourceAssembler::toResource).toList());
+    public ResponseEntity<?> list(@RequestParam(required = false) Boolean active) {
+        return ResponseEntity.ok(queries.findAll(active).stream().map(BankAccountResourceAssembler::toResource).toList());
     }
 
     @GetMapping("/{id}")

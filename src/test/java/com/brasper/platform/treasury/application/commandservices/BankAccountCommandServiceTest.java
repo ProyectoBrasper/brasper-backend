@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.brasper.platform.treasury.domain.model.commands.ChangeBankAccountStatusCommand;
 import com.brasper.platform.shared.domain.model.valueobjects.Currency;
 import com.brasper.platform.shared.domain.model.valueobjects.Money;
 import com.brasper.platform.treasury.domain.model.aggregates.BankAccount;
@@ -170,5 +171,30 @@ class BankAccountCommandServiceTest {
                 .contains(BankAccountCommandFailure.CURRENCY_MISMATCH);
         assertThat(existing.getBank()).isEqualTo(Bank.BCP);
         verify(accounts, never()).save(any());
+    }
+
+    @Test
+    void deactivatesOnlyAZeroBalanceAccountWhichThenTakesNoMovementsNorTransfers() {
+        saveReturnsArgument();
+        BankAccount full = withId(account("001-1", Currency.PEN, "100"), 1L);
+        BankAccount empty = withId(account("001-2", Currency.PEN, "0"), 2L);
+        when(accounts.findById(1L)).thenReturn(Optional.of(full));
+        when(accounts.findById(2L)).thenReturn(Optional.of(empty));
+
+        assertThat(service.handle(new ChangeBankAccountStatusCommand(1L, false)).failure())
+                .contains(BankAccountCommandFailure.BALANCE_NOT_ZERO);
+        assertThat(service.handle(new ChangeBankAccountStatusCommand(2L, true)).failure())
+                .contains(BankAccountCommandFailure.ACCOUNT_ALREADY_ACTIVE);
+        assertThat(service.handle(new ChangeBankAccountStatusCommand(2L, false)).success().orElseThrow().isActive()).isFalse();
+        assertThat(service.handle(new ChangeBankAccountStatusCommand(2L, false)).failure())
+                .contains(BankAccountCommandFailure.ACCOUNT_ALREADY_INACTIVE);
+
+        assertThat(service.handle(new RegisterCashMovementCommand(2L, DAY, MovementDirection.INFLOW, pen("1"),
+                null, MovementSource.ADJUSTMENT, null)).failure()).contains(BankAccountCommandFailure.ACCOUNT_INACTIVE);
+        assertThat(service.handle(new TransferFundsCommand(1L, 2L, DAY, pen("1"), null)).failure())
+                .contains(BankAccountCommandFailure.ACCOUNT_INACTIVE);
+        assertThat(full.getMovements()).isEmpty();
+
+        assertThat(service.handle(new ChangeBankAccountStatusCommand(2L, true)).success().orElseThrow().isActive()).isTrue();
     }
 }

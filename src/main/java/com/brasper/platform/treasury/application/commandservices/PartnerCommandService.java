@@ -3,6 +3,7 @@ package com.brasper.platform.treasury.application.commandservices;
 import com.brasper.platform.shared.application.result.Result;
 import com.brasper.platform.treasury.domain.events.PartnerContributionRegisteredEvent;
 import com.brasper.platform.treasury.domain.model.aggregates.Partner;
+import com.brasper.platform.treasury.domain.model.commands.ChangePartnerStatusCommand;
 import com.brasper.platform.treasury.domain.model.commands.RegisterPartnerCommand;
 import com.brasper.platform.treasury.domain.model.commands.RegisterPartnerContributionCommand;
 import com.brasper.platform.treasury.domain.model.commands.UpdatePartnerCommand;
@@ -55,6 +56,9 @@ public class PartnerCommandService {
         if (partner == null) {
             return Result.failure(PartnerCommandFailure.PARTNER_NOT_FOUND);
         }
+        if (!partner.isActive()) {
+            return Result.failure(PartnerCommandFailure.PARTNER_INACTIVE);
+        }
         if (command.amount() == null || !command.amount().isPositive()) {
             return Result.failure(PartnerCommandFailure.INVALID_AMOUNT);
         }
@@ -72,5 +76,24 @@ public class PartnerCommandService {
                 command.contributedOn(), command.amount(), command.bankAccountId(), command.expenseId(),
                 command.reimbursable()));
         return Result.success(saved);
+    }
+
+    /** Deactivates or reactivates; asking for the state it already has is a 409. */
+    @Transactional
+    public Result<Partner, PartnerCommandFailure> handle(ChangePartnerStatusCommand command) {
+        Partner partner = partners.findById(command.partnerId()).orElse(null);
+        if (partner == null) {
+            return Result.failure(PartnerCommandFailure.PARTNER_NOT_FOUND);
+        }
+        if (command.active() == partner.isActive()) {
+            return Result.failure(command.active()
+                    ? PartnerCommandFailure.PARTNER_ALREADY_ACTIVE : PartnerCommandFailure.PARTNER_ALREADY_INACTIVE);
+        }
+        if (command.active()) {
+            partner.reactivate();
+        } else {
+            partner.deactivate();
+        }
+        return Result.success(partners.save(partner));
     }
 }

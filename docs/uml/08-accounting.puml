@@ -11,7 +11,9 @@ package "accounting" {
     class LedgerAccountsController <<rest-controller>> {
       +createLedgerAccount(CreateLedgerAccountResource) : ResponseEntity<?>
       +renameLedgerAccount(Long, RenameLedgerAccountResource) : ResponseEntity<?>
-      +getAllLedgerAccounts() : ResponseEntity<?>
+      +deactivateLedgerAccount(Long) : ResponseEntity<?>
+      +reactivateLedgerAccount(Long) : ResponseEntity<?>
+      +getAllLedgerAccounts(Boolean active) : ResponseEntity<?>
       +getTrialBalance(int, int) : ResponseEntity<?>
     }
 
@@ -56,6 +58,7 @@ package "accounting" {
       +String name
       +String type
       +boolean active
+      +boolean system
     }
 
     class JournalLineResource <<request-resource>> {
@@ -240,6 +243,7 @@ package "accounting" {
     interface LedgerCommandService <<application-service>> {
       +handle(CreateLedgerAccountCommand) : Result<LedgerAccount, LedgerCommandFailure>
       +handle(RenameLedgerAccountCommand) : Result<LedgerAccount, LedgerCommandFailure>
+      +handle(ChangeLedgerAccountStatusCommand) : Result<LedgerAccount, LedgerCommandFailure>
       +handle(RegisterJournalEntryCommand) : Result<JournalEntry, LedgerCommandFailure>
       +handle(ReverseJournalEntryCommand) : Result<JournalEntry, LedgerCommandFailure>
     }
@@ -267,6 +271,7 @@ package "accounting" {
     class "LedgerCommandFailure.PeriodClosed" as LedgerFailurePeriodClosed <<failure>>
     class "LedgerCommandFailure.DuplicateSource" as LedgerFailureDuplicateSource <<failure>>
     class "LedgerCommandFailure.AlreadyReversed" as LedgerFailureAlreadyReversed <<failure>>
+    class "LedgerCommandFailure.AccountProtected" as LedgerFailureAccountProtected <<failure>>
 
     interface TaxCommandFailure <<failure>> {
       +messageKey() : String
@@ -389,6 +394,8 @@ package "accounting" {
       +LedgerAccount(CreateLedgerAccountCommand)
       +rename(RenameLedgerAccountCommand) : void
       +deactivate() : void
+      +reactivate() : void
+      +isSystem() : boolean
     }
 
     class JournalEntry <<aggregate-root>> {
@@ -529,6 +536,11 @@ package "accounting" {
       +AccountCode code
       +String name
       +LedgerAccountType type
+    }
+
+    class ChangeLedgerAccountStatusCommand <<command>> {
+      +Long ledgerAccountId
+      +boolean active
     }
 
     class RegisterJournalEntryCommand <<command>> {
@@ -797,6 +809,7 @@ LedgerFailureAccountNotFound ..|> LedgerCommandFailure : implements
 LedgerFailurePeriodClosed ..|> LedgerCommandFailure : implements
 LedgerFailureDuplicateSource ..|> LedgerCommandFailure : implements
 LedgerFailureAlreadyReversed ..|> LedgerCommandFailure : implements
+LedgerFailureAccountProtected ..|> LedgerCommandFailure : implements
 TaxFailurePeriodAlreadyDeclared ..|> TaxCommandFailure : implements
 TaxFailureNotFound ..|> TaxCommandFailure : implements
 TaxFailureAlreadyPaid ..|> TaxCommandFailure : implements

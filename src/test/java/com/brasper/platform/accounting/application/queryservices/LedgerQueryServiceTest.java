@@ -62,6 +62,17 @@ class LedgerQueryServiceTest {
     }
 
     @Test
+    void filtersAccountsByStatus() {
+        LedgerAccount petty = account(new AccountCode("104"), "Petty cash", LedgerAccountType.ASSET);
+        petty.deactivate();
+        when(accounts.findAll()).thenReturn(List.of(petty, account(CASH, "Cash", LedgerAccountType.ASSET)));
+
+        assertThat(service.findAllAccounts(null)).extracting(LedgerAccount::getName).containsExactly("Cash", "Petty cash");
+        assertThat(service.findAllAccounts(true)).extracting(LedgerAccount::getName).containsExactly("Cash");
+        assertThat(service.findAllAccounts(false)).extracting(LedgerAccount::getName).containsExactly("Petty cash");
+    }
+
+    @Test
     void anEmptyPeriodHasNoLines() {
         when(accounts.findAll()).thenReturn(List.of());
         when(entries.totalsByPeriod(NOVEMBER)).thenReturn(List.of());

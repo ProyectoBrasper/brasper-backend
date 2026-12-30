@@ -38,6 +38,12 @@ public class LedgerQueryService {
         return accounts.findAll().stream().sorted(Comparator.comparing(a -> a.getCode().value())).toList();
     }
 
+    /** All, or only the active ({@code true}) or inactive ({@code false}) ones. Short list: filtered in memory. */
+    public List<LedgerAccount> findAllAccounts(Boolean active) {
+        return active == null ? findAllAccounts()
+                : findAllAccounts().stream().filter(account -> account.isActive() == active).toList();
+    }
+
     public List<JournalEntry> findEntriesByPeriod(Period period) {
         return entries.findAllByPeriod(period);
     }

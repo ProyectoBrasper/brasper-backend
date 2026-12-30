@@ -1,6 +1,7 @@
 package com.brasper.platform.accounting.interfaces.rest;
 import com.brasper.platform.accounting.application.commandservices.LedgerCommandService;
 import com.brasper.platform.accounting.application.queryservices.LedgerQueryService;
+import com.brasper.platform.accounting.domain.model.commands.ChangeLedgerAccountStatusCommand;
 import com.brasper.platform.accounting.domain.model.commands.CreateLedgerAccountCommand;
 import com.brasper.platform.accounting.domain.model.commands.RenameLedgerAccountCommand;
 import com.brasper.platform.accounting.domain.model.valueobjects.AccountCode;
@@ -36,9 +37,24 @@ public class LedgerAccountsController {
                 account -> ResponseEntity.ok(LedgerResourceAssembler.toResource(account)),
                 failure -> LedgerFailureResponseAssembler.toResponse(failure, messages));
     }
+    /** Not the system accounts; deactivated, the account keeps its history but takes no new entries. */
+    @PostMapping("/{id}/deactivate") @PreAuthorize("hasAnyRole('ADMIN','ACCOUNTING')")
+    public ResponseEntity<?> deactivate(@PathVariable Long id) {
+        return changeStatus(id, false);
+    }
+    @PostMapping("/{id}/reactivate") @PreAuthorize("hasAnyRole('ADMIN','ACCOUNTING')")
+    public ResponseEntity<?> reactivate(@PathVariable Long id) {
+        return changeStatus(id, true);
+    }
+    private ResponseEntity<?> changeStatus(Long id, boolean active) {
+        return commands.handle(new ChangeLedgerAccountStatusCommand(id, active)).<ResponseEntity<?>>fold(
+                account -> ResponseEntity.ok(LedgerResourceAssembler.toResource(account)),
+                failure -> LedgerFailureResponseAssembler.toResponse(failure, messages));
+    }
+    /** {@code ?active=true} only the active ones (the pickers), {@code false} only the inactive ones, none: all. */
     @GetMapping @PreAuthorize(READ)
-    public ResponseEntity<?> list() {
-        return ResponseEntity.ok(queries.findAllAccounts().stream().map(LedgerResourceAssembler::toResource).toList());
+    public ResponseEntity<?> list(@RequestParam(required = false) Boolean active) {
+        return ResponseEntity.ok(queries.findAllAccounts(active).stream().map(LedgerResourceAssembler::toResource).toList());
     }
     @GetMapping("/trial-balance") @PreAuthorize(READ)
     public ResponseEntity<?> trialBalance(@RequestParam int year, @RequestParam int month) {
